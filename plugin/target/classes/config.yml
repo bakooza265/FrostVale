@@ -1,0 +1,45 @@
+# ============================== NovaVault ==============================
+# NovaVault's messages and settings (earning, rewards, commands, texts...) now live in the RealtotimAPI plugin:
+#   plugins/RealtotimAPI/config.yml  ->  the "novavault:" section.
+# This file only holds the connection to your website. Restart the server after changing it.
+
+# Chat prefix put in front of NovaVault's messages (& colours or MiniMessage as in the messages). Leave "" to use prefix-format
+# from RealtotimAPI/config.yml. {server-name} and {store-name} work here too. /tokens admin reload applies it.
+prefix: ""
+
+api:
+  # Your website's address: ONLY the origin, no path. Example: https://store.example.com
+  url: "https://store.example.com"
+  # A name for this server (it appears on the website the first time the plugin connects). Letters, digits, _ and - only.
+  server-name: "main"
+  # The same secret as NOVAVAULT_SERVER_SECRET on the website (min. 32 characters). Keep it private.
+  secret: "CHANGE_ME"
+  connect-timeout-seconds: 5
+  request-timeout-seconds: 15
+
+# PlaceholderAPI names. %novavault_...% always works. Every name below works the same way,
+# e.g. %nv_balance%, %ts_balance%, %tokens_top_1_name%, %tokenstore_balance%, %novav_balance%.
+# Names must be 2-16 letters/numbers. If another plugin already uses a name it is skipped.
+placeholders:
+  aliases: [nv, ts, tokens, tokenstore, novav]
+
+# LuckPerms / TAB / PlaceholderAPI integration.
+# on-link = console commands run right after a player links their website account with /confirmt.
+# {player} and {uuid} are replaced; any %placeholder% works too when PlaceholderAPI is installed.
+# Example (gives a "linked" group, which you can show in TAB with a prefix):
+#   on-link:
+#     - "lp user {player} parent add linked"
+#     - "tab reload"
+integrations:
+  enabled: true
+  on-link: []
+  # Texts for %novavault_linked_tag% (use it in TAB prefixes/belowname). %novavault_linked% is yes/no.
+  linked-tag: ""
+  unlinked-tag: ""
+
+# Premium (paid) players. auto = use this server's online-mode setting.
+# Set true ONLY if this server sits behind a proxy (Velocity/BungeeCord) that is itself in online-mode, so
+# Mojang already checked every player. Then Premium website accounts are verified as Premium.
+# If it is false, Premium players are linked as Offline instead of being refused (website setting PREMIUM_FALLBACK=off turns that off).
+link:
+  online-mode: auto

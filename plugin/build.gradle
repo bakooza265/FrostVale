@@ -1,0 +1,33 @@
+plugins {
+    id 'java'
+}
+
+group = 'com.novavault'
+version = '6.41.0'
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+    maven { url = 'https://repo.extendedclip.com/content/repositories/placeholderapi/' }
+}
+
+dependencies {
+    // Paper API 1.21.7 (set paperApiVersion in gradle.properties to change it)
+    compileOnly "io.papermc.paper:paper-api:${paperApiVersion}"
+    compileOnly 'me.clip:placeholderapi:2.11.6'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+processResources {
+    filesMatching('plugin.yml') {
+        filter(org.apache.tools.ant.filters.ReplaceTokens, tokens: ['project.version': project.version.toString()])
+    }
+}
+
+jar {
+    archiveFileName = "NovaVault-${project.version}.jar"
+}

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Parent of every platform build. You normally never run Maven yourself: use build-<platform>.bat / .sh instead. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.novavault</groupId>
+  <artifactId>novavault-platforms</artifactId>
+  <version>6.41.0</version>
+  <packaging>pom</packaging>
+  <name>NovaVault platforms</name>
+
+  <modules>
+    <module>velocity</module>
+    <module>bungee</module>
+    <module>sponge</module>
+    <module>fabric</module>
+    <module>neoforge</module>
+    <module>forge</module>
+  </modules>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <!-- Java version the jar is built for. Mod loaders on Minecraft 26 override this with 25. -->
+    <java.release>21</java.release>
+    <maven.compiler.release>${java.release}</maven.compiler.release>
+    <!-- the platform-neutral core (tested by plugin/run-core-tests.sh) is compiled into every jar -->
+    <core.dir>${project.basedir}/../../plugin/src/main/java</core.dir>
+    <!-- the default Minecraft version for the mod loaders; the build scripts can override it (see tools/build.mjs) -->
+    <mc.version>26.3</mc.version>
+  </properties>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>build-helper-maven-plugin</artifactId>
+        <version>3.6.0</version>
+        <executions>
+          <execution>
+            <id>add-core</id>
+            <phase>generate-sources</phase>
+            <goals><goal>add-source</goal></goals>
+            <configuration><sources><source>${core.dir}</source></sources></configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.13.0</version>
+        <configuration>
+          <release>${java.release}</release>
+          <!-- the Paper-only layer lives in the same source folder as the core: leave it out here -->
+          <excludes><exclude>com/novavault/plugin/**</exclude></excludes>
+        </configuration>
+      </plugin>
+    </plugins>
+    <resources>
+      <resource><directory>src/main/resources</directory></resource>
+      <!-- the shared default config.yml (platforms/config.yml) goes to the root of every jar -->
+      <resource><directory>${project.basedir}/..</directory><includes><include>config.yml</include></includes></resource>
+    </resources>
+  </build>
+</project>

@@ -1,0 +1,17 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "All-Rights-Reserved"
+
+[[mods]]
+modId = "novavault"
+version = "6.41.0"
+displayName = "NovaVault"
+authors = "Realtotim"
+description = "Earn tokens by playing, spend them on the website."
+
+[[dependencies.novavault]]
+modId = "forge"
+mandatory = true
+versionRange = "[1,)"
+ordering = "NONE"
+side = "SERVER"

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "novavault",
+  "version": "6.41.0",
+  "name": "NovaVault",
+  "description": "Earn tokens by playing, spend them on the website.",
+  "authors": ["Realtotim"],
+  "license": "All-Rights-Reserved",
+  "environment": "server",
+  "entrypoints": { "server": ["com.novavault.fabric.NovaVaultFabric"] },
+  "depends": { "fabricloader": ">=0.16.0", "fabric-api": "*", "java": ">=21" }
+}

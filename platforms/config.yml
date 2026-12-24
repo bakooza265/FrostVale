@@ -1,0 +1,151 @@
+# ============================== NovaVault (Velocity, BungeeCord/Waterfall, Sponge, Fabric, Forge, NeoForge) ==============================
+# Restart after changing anything in this file. Messages can use & colour codes (&6 gold, &l bold, &#ff8800 hex).
+# This is the smaller sibling of the Paper plugin: playtime, tokens, rewards, codes, skins and uptime, plus /tokens, /confirmt and /redeem.
+# (Shop menus, holograms, PlaceholderAPI and the website console need the Paper plugin.)
+
+api:
+  # Your website's address: ONLY the origin, no path. Example: https://store.example.com
+  url: "https://store.example.com"
+  # A name for this server (it appears on the website the first time the plugin connects). Letters, digits, _ and - only.
+  server-name: "main"
+  # The same secret as NOVAVAULT_SERVER_SECRET on the website (min. 32 characters). Keep it private.
+  secret: "CHANGE_ME"
+  connect-timeout-seconds: 5
+  request-timeout-seconds: 15
+
+earning:
+  # 3600 = 1 token per hour of eligible playtime. The website's setting is authoritative once the plugin has reached it.
+  seconds-per-token: 3600
+  flush-interval-seconds: 300
+  # Proxy networks (Velocity, BungeeCord/Waterfall): backend servers where time does NOT earn tokens, for example a lobby or a queue.
+  # Use the names from your proxy's server list. Empty = every server earns. Players get a short notice when they enter or leave one.
+  excluded-servers: []
+  server-notices: true
+  afk:
+    # Off by default here: a proxy or mod cannot see walking. Chat and commands still count as activity when this is on.
+    enabled: false
+    timeout-seconds: 300
+
+rewards:
+  # How often the plugin asks the website for purchased items to deliver.
+  poll-interval-seconds: 5
+  # Reward commands whose first word is listed here are NEVER run, even if a product contains them.
+  blocked-commands: [op, deop, stop, restart, reload, rl, ban-ip, pardon, whitelist, lp, luckperms, minecraft:op, minecraft:deop, minecraft:stop]
+  # true = fsync the delivery journal on every write (safer on power loss, a little slower).
+  journal-fsync: false
+
+# Two servers on one website (main + backup)?
+#   main / backup = say it yourself
+# The backup reports to the uptime page separately (it never makes the main server look online) and keeps the website console off.
+# Both servers use the SAME website address and secret, but each needs its own api.server-name (for example "main" and "backup").
+server-role: main
+
+uptime:
+  heartbeat-seconds: 60
+
+# Tell the website which skin each player wears (their default profile picture). Premium accounts are looked up by UUID on the website anyway.
+skins:
+  push: true
+  # true = write each skin step (SkinsRestorer found / website answer) to the console. Turn on if profile pictures are wrong.
+  debug: false
+
+# Fabric, Forge and NeoForge have no permission plugin: these names (and the console) may use the /tokens admin commands. Everyone else gets the player commands.
+# Velocity, BungeeCord/Waterfall and Sponge use their normal permission system instead (LuckPerms etc.) and ignore this list.
+mod-admins: []
+
+# ----------------------------------------------------------------------------------------------------
+# COMMANDS: rename them, add aliases, change who may use them. Applied with /tokens admin reload (no restart needed).
+# name = the word players type (without /). aliases = extra words. permission = who may use it ("" = everybody;
+# only allowed for player commands). cooldown-seconds = seconds between uses per player (0 = none). enabled: false = the command does not exist.
+commands:
+  tokens:
+    name: tokens
+    aliases: []              # e.g. [tk, coins, bal]
+    permission: novavault.use
+    cooldown-seconds: 0
+    enabled: true
+  redeem:
+    name: redeem
+    aliases: []              # e.g. [code, claim]
+    permission: novavault.redeem
+    cooldown-seconds: 2
+    enabled: true
+  daily:                     # the daily reward (not in the lite build)
+    name: dailyt
+    aliases: [daily]
+    permission: novavault.daily
+    cooldown-seconds: 2
+    enabled: true
+  rconfirmt:            # the section name stays "rconfirmt" (it is the command's id); players type /confirmt
+    name: confirmt
+    aliases: [rconfirmt]
+    permission: novavault.use
+    cooldown-seconds: 0
+    enabled: true
+  vote:
+    name: vote
+    aliases: []
+    permission: novavault.vote
+    cooldown-seconds: 0
+    enabled: true
+  votelink:
+    name: votelink
+    aliases: []
+    permission: novavault.vote
+    cooldown-seconds: 0
+    enabled: true
+  votegui:
+    name: votegui
+    aliases: []
+    permission: novavault.vote
+    cooldown-seconds: 0
+    enabled: true
+
+# The words after /tokens. First word of each list is shown in tab-completion; all of them work.
+subcommands:
+  shop: [shop]               # e.g. [shop, store, buy]
+  top: [top]                 # e.g. [top, leaderboard, lb]
+  history: [history]
+  events: [events]
+  pay: [pay]                 # /tokens pay <player> <amount> (not in the lite build)
+  admin: [admin]
+# The words after /tokens admin.
+admin-subcommands:
+  give: [give]
+  take: [take]
+  set: [set]
+  balance: [balance]
+  reload: [reload]
+  status: [status]
+  test: [test]
+  addadmin: [addadmin]
+  removeadmin: [removeadmin]
+  admins: [admins]
+  rank: [rank]
+  lb: [lb]
+  event: [event]
+  holo: [holo, hologram]
+  papi: [papi]
+  afk: [afk]
+
+# Use your own permission names (for example with LuckPerms). The admin ones can never be empty.
+permissions:
+  use: novavault.use
+  shop: novavault.shop
+  redeem: novavault.redeem
+  vote: novavault.vote
+  daily: novavault.daily
+  pay: novavault.pay
+  admin: novavault.admin
+  admin-give: novavault.admin.give
+  admin-take: novavault.admin.take
+  admin-set: novavault.admin.set
+  admin-manage: novavault.admin.manage
+  admin-hologram: novavault.admin.hologram
+  admin-event: novavault.admin.event
+  admin-rank: novavault.admin.rank
+  admin-leaderboard: novavault.admin.leaderboard
+
+# Change any chat message by adding it here, e.g.
+# messages:
+#   balance: "&7You have &e{balance} &7coins."

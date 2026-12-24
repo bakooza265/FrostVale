@@ -1,0 +1,6 @@
+name: NovaVault
+main: com.novavault.bungee.NovaVaultBungee
+version: "6.41.0"
+author: Realtotim
+description: Earn tokens by playing, spend them on the website.
+softDepends: [SkinsRestorer, LuckPerms]

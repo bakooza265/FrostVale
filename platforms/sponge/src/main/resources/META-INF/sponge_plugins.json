@@ -1,0 +1,15 @@
+{
+  "loader": { "name": "java_plain", "version": "1.0" },
+  "license": "All-Rights-Reserved",
+  "global": { "version": "6.41.0" },
+  "plugins": [
+    {
+      "id": "novavault",
+      "name": "NovaVault",
+      "entrypoint": "com.novavault.sponge.NovaVaultSponge",
+      "description": "Earn tokens by playing, spend them on the website.",
+      "contributors": [{ "name": "Realtotim" }],
+      "dependencies": [{ "id": "spongeapi", "version": "8.0.0" }, { "id": "skinsrestorer", "version": "*", "optional": true }]
+    }
+  ]
+}

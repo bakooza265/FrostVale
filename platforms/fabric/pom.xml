@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>com.novavault</groupId><artifactId>novavault-platforms</artifactId><version>6.41.0</version><relativePath>../pom.xml</relativePath></parent>
+  <artifactId>novavault-fabric</artifactId>
+  <name>NovaVault for Fabric</name>
+  <packaging>jar</packaging>
+  <properties><java.release>25</java.release><fabric.loader.version>0.17.0</fabric.loader.version><fabric.api.version>CHANGE_ME</fabric.api.version></properties>
+  <repositories><repository><id>fabric</id><url>https://maven.fabricmc.net/</url></repository></repositories>
+  <dependencies>
+    <!-- Minecraft itself: tools/build.mjs downloads Mojang's own server jar and puts it into your local Maven repository -->
+    <dependency><groupId>local.mc</groupId><artifactId>minecraft</artifactId><version>${mc.version}</version><scope>provided</scope></dependency>
+    <dependency><groupId>net.fabricmc</groupId><artifactId>fabric-loader</artifactId><version>${fabric.loader.version}</version><scope>provided</scope></dependency>
+    <dependency><groupId>net.fabricmc.fabric-api</groupId><artifactId>fabric-api</artifactId><version>${fabric.api.version}</version><scope>provided</scope></dependency>
+  </dependencies>
+  <build>
+    <finalName>NovaVault-Fabric-${project.version}</finalName>
+    <plugins>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId><artifactId>build-helper-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>add-mc-common</id><phase>generate-sources</phase><goals><goal>add-source</goal></goals>
+            <!-- the one shared file with every call into the game: platforms/mc-common -->
+            <configuration><sources><source>${project.basedir}/../mc-common</source></sources></configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

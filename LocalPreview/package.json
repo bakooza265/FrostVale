@@ -1,0 +1,4 @@
+{ "name": "novavault-local-preview", "version": "1.0.0", "private": true, "type": "module",
+  "description": "Runs NovaVault on your own computer with a throw-away database, for looking around only.",
+  "scripts": { "start": "node preview.mjs" },
+  "dependencies": { "embedded-postgres": "latest" } }

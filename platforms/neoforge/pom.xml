@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>com.novavault</groupId><artifactId>novavault-platforms</artifactId><version>6.41.0</version><relativePath>../pom.xml</relativePath></parent>
+  <artifactId>novavault-neoforge</artifactId>
+  <name>NovaVault for NeoForge</name>
+  <packaging>jar</packaging>
+  <properties><java.release>25</java.release><neoforge.version>CHANGE_ME</neoforge.version></properties>
+  <repositories><repository><id>neoforged</id><url>https://maven.neoforged.net/releases</url></repository></repositories>
+  <dependencies>
+    <!-- Minecraft itself: tools/build.mjs downloads Mojang's own server jar and puts it into your local Maven repository -->
+    <dependency><groupId>local.mc</groupId><artifactId>minecraft</artifactId><version>${mc.version}</version><scope>provided</scope></dependency>
+    <dependency><groupId>net.neoforged</groupId><artifactId>neoforge</artifactId><version>${neoforge.version}</version><scope>provided</scope></dependency>
+  </dependencies>
+  <build>
+    <finalName>NovaVault-NeoForge-${project.version}</finalName>
+    <plugins>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId><artifactId>build-helper-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>add-mc-common</id><phase>generate-sources</phase><goals><goal>add-source</goal></goals>
+            <!-- the one shared file with every call into the game: platforms/mc-common -->
+            <configuration><sources><source>${project.basedir}/../mc-common</source></sources></configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

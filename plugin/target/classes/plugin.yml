@@ -1,0 +1,67 @@
+name: NovaVault
+version: '6.41.0'
+main: com.novavault.plugin.NovaVaultPlugin
+api-version: '1.21'
+author: Realtotim
+description: Earn tokens by playing, spend them in an in-game and website shop.
+depend: [RealtotimAPI]
+softdepend: [PlaceholderAPI, LuckPerms, TAB, Votifier, NuVotifier, ServerLink]
+
+# Commands are registered from config.yml (commands:, custom-commands:), so their names, aliases and permissions can be changed there.
+
+commands:
+  nvsetup:
+    description: "One-line setup: /nvsetup <website address> <secret> [server name]"
+    usage: /nvsetup <website address> <secret> [server name]
+    aliases: [novavaultsetup]
+    permission: novavault.setup
+
+permissions:
+  novavault.setup:
+    description: Connect this server to the website with /nvsetup (op only)
+    default: op
+  novavault.vote:
+    description: Use /vote
+    default: true
+  novavault.use:
+    description: Use /tokens, /tokens top, /tokens history and /confirmt
+    default: true
+  novavault.shop:
+    description: Open the token shop
+    default: true
+  novavault.admin:
+    description: Use /tokens admin (reload, balance)
+    default: op
+  novavault.admin.give:
+    description: /tokens admin give
+    default: op
+  novavault.admin.take:
+    description: /tokens admin take
+    default: op
+  novavault.admin.set:
+    description: /tokens admin set
+    default: op
+  novavault.admin.manage:
+    description: /tokens admin addadmin|removeadmin|admins (website admins)
+    default: op
+  novavault.daily:
+    description: Use /daily (the daily reward)
+    default: true
+  novavault.pay:
+    description: Use /tokens pay (send tokens to another player)
+    default: true
+  novavault.redeem:
+    description: Redeem event vouchers (/redeem, paper voucher items)
+    default: true
+  novavault.admin.hologram:
+    description: /tokens admin holo ... (floating leaderboards)
+    default: op
+  novavault.admin.event:
+    description: /tokens admin event ... (time-limited events and vouchers)
+    default: op
+  novavault.admin.rank:
+    description: /tokens admin rank ... (create ranks, give and remove them)
+    default: op
+  novavault.admin.leaderboard:
+    description: /tokens admin lb hide|unhide|ban|unban (leaderboard moderation)
+    default: op
