@@ -1,22 +1,22 @@
 # NovaVault plugin: build, install, configure
 
-Target: Paper 26.3, Java 25.
+Target: Paper API 1.21.7 (runs on newer Paper servers such as 26.3), Java 25.
 
 ## 1. Build the jar (pick one)
 
 **Maven**
 
     cd plugin
-    mvn package              # -> target/NovaVault-6.25.0.jar
+    mvn package              # -> target/NovaVault-6.47.0.jar
 
 **Gradle** (needs JDK 25; Gradle 9+)
 
     cd plugin
-    gradle build             # -> build/libs/NovaVault-6.25.0.jar
+    gradle build             # -> build/libs/NovaVault-6.47.0.jar
 
-Both fetch `paper-api` (any 26.3 build) from `https://repo.papermc.io/repository/maven-public/`.
-To pin a build, change `paper.api.version` in `pom.xml` or `paperApiVersion` in `gradle.properties`
-(for example `26.3.build.143-beta`). PlaceholderAPI is a compile-only dependency and optional at runtime.
+Both fetch `paper-api` 1.21.7 from `https://repo.papermc.io/repository/maven-public/`.
+To use another Paper API version, change `paper.api.version` in `pom.xml` or `paperApiVersion` in `gradle.properties`
+(for example `1.21.7-R0.1-SNAPSHOT`). PlaceholderAPI is a compile-only dependency and optional at runtime.
 
 > The Paper layer (`com.novavault.plugin`) could not be compiled against the real Paper API where this
 > project was written. If the build reports an error, send the first error lines and it will be fixed.
@@ -37,7 +37,7 @@ To pin a build, change `paper.api.version` in `pom.xml` or `paperApiVersion` in 
 
 | Command | Permission | Default |
 |---|---|---|
-| `/tokens`, `/tokens top`, `/tokens history`, `/rconfirmt <code>` | `novavault.use` | everyone |
+| `/tokens`, `/tokens top`, `/tokens history`, `/tokens link`, `/confirmt <code>` | `novavault.use` | everyone |
 | `/tokens events` | `novavault.use` | everyone |
 | `/redeem <code>` (and right-clicking a voucher paper) | `novavault.redeem` | everyone |
 | `/tokens admin event create <id> <start> <end> [token name]`, `list`, `enable|disable|delete <id>`, `voucher <id> <count> <tokens>`, `give <id> <player> <amount>`, `item <id> <player> [tokens]` | `novavault.admin.event` | op |
@@ -61,7 +61,7 @@ To pin a build, change `paper.api.version` in `pom.xml` or `paperApiVersion` in 
 **Website ranks (badges on profiles):** `/tokens admin webrank give 5player5 staff` gives the website rank `staff`; `remove` takes it away; `list` shows them all. `admin` is built in and means *website admin* (the same as `addadmin`). Make more (helper, builder, ...) on **Admin > Web ranks**. These are not the server ranks (`/tokens admin rank ...`). The player needs a linked website account.
 
 **Website admins by command:** `/tokens admin addadmin Steve` makes Steve an admin on the website. Steve must already have registered
-on the website and linked with `/rconfirmt`. The last admin can't be removed.
+on the website and linked with `/confirmt`. The last admin can't be removed.
 
 **Ranks:** a rank is a name plus a *grant* command and a *revoke* command that the server runs as console, for example
 `/tokens admin rank setcmd vip grant lp user {player} parent add vip`. `{player}` and `{uuid}` are filled in. Giving a rank someone
@@ -100,11 +100,11 @@ Every admin change is written to the website's audit log with the in-game actor'
 | `api.secret is not set` | Paste the website secret into config.yml. |
 | `invalid signature` in the website log | Secret differs, or `api.server-name` has different capitalisation. |
 | `timestamp outside allowed window` | The server clock is more than 60 s off. Fix the machine's time. |
-| `/rconfirmt`: "not in online-mode" | Premium accounts can only be confirmed on an online-mode server. |
+| `/confirmt`: "not in online-mode" | Premium accounts can only be confirmed on an online-mode server. |
 
 ## Placeholders (PlaceholderAPI)
 
-`%novavault_balance%`, `%novavault_tokens%` (same number; use this one for AJLeaderboards, which rejects names with "top"), `%novavault_balance_formatted%`, `%novavault_playtime%`, `%novavault_rank%`, `%novavault_rank_colored%`, and the top list `%novavault_top_<1-25>_name%` / `%novavault_top_<1-25>_balance%` (`_value` is the same as `_balance`, `_skin` is the player's skin texture value for head/skin plugins, empty if unknown). Put a period after the number for a period top: `%novavault_top_<1-25>_<minutely|hourly|daily|weekly|monthly|yearly|alltime>_<name|balance|skin>%` (periods show what was earned since the period started, UTC; alltime is the current balance). The top list is fetched from the `top` API route in the background (`placeholders.top-refresh-seconds`, default 60) and read from memory. An unknown offline player answers an empty string for `balance`, so leaderboard plugins do not record a fake 0.
+`%novavault_balance%`, `%novavault_tokens%` (same number; use this one for AJLeaderboards, which rejects names with "top"), `%novavault_balance_formatted%`, `%novavault_playtime%`, `%novavault_rank%`, `%novavault_rank_colored%`, `%novavault_rank_plain%`, `%novavault_linked%` (yes/no), `%novavault_linked_tag%`, and the top list `%novavault_top_<1-25>_name%` / `%novavault_top_<1-25>_balance%` (`_value` is the same as `_balance`, `_skin` is the player's skin texture value for head/skin plugins, empty if unknown). Put a period after the number for a period top: `%novavault_top_<1-25>_<minutely|hourly|daily|weekly|monthly|yearly|alltime>_<name|balance|skin>%` (periods show what was earned since the period started, UTC; alltime is the current balance). The top list is fetched from the `top` API route in the background (`placeholders.top-refresh-seconds`, default 60) and read from memory. An unknown offline player answers an empty string for `balance`, so leaderboard plugins do not record a fake 0.
 
 Event placeholders: `%novavault_event_<id>_balance%` (also `%novavault_event_<id>_top%`, the same number), `_tokenname`, `_name`, `_active`, `_timeleft`, and `_top_<1-25>_name` / `_top_<1-25>_balance`. Data comes from the `eventsync` API route (one call for all online players), every `placeholders.event-refresh-seconds`.
 

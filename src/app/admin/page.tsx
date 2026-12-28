@@ -4,12 +4,14 @@ import { csrfToken, currentAuth } from "../../web/session.ts";
 import { getEarningConfig } from "../../services/settings.ts";
 import { getStaffRanks } from "../../services/profiles.ts";
 import { getDiscordUrl } from "../../services/server-info.ts";
-import { adminAdjustAction, adminDiscordAction, adminProfileStaffAction, adminRateAction, adminServerInfoAction, adminVoteAction, leaderboardLinkedOnlyAction } from "../actions.ts";
+import { removeBuiltinAdminAction, adminAdjustAction, adminDiscordAction, adminProfileStaffAction, adminRateAction, adminServerInfoAction, adminVoteAction, leaderboardLinkedOnlyAction } from "../actions.ts";
 import { getServerInfo } from "../../services/server-info.ts";
 import { getVoteConfig, getVoteMode, listVoteSites } from "../../services/votes.ts";
 import { LB_LINKED_ONLY_KEY } from "../../services/queries.ts";
 import { Rich } from "../Rich.tsx";
+import { builtinAdmin } from "../../services/builtin-admin.ts";
 import { Notice } from "../Notice.tsx";
+import { getDual } from "../../services/dual-tokens.ts";
 import { AdminNav } from "./AdminNav.tsx";
 
 export default async function Admin({ searchParams }: { searchParams: Promise<{ e?: string; ok?: string }> }) {
@@ -18,6 +20,9 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   if (auth.user.role !== "ADMIN" || auth.user.status !== "ACTIVE") notFound();
   const { e, ok } = await searchParams;
   const db = getPrisma();
+  // The owner has to answer the pay-to-win question once (it can be changed later in Admin > Two token kinds).
+  const builtin = await builtinAdmin(db).catch(() => null);
+  if (!(await getDual(db)).policyAsked) redirect("/admin/dual?ask=1");
   const csrf = await csrfToken();
   const linkedOnly = (await db.setting.findUnique({ where: { key: LB_LINKED_ONLY_KEY } }))?.value === "1";
   const discordUrl = await getDiscordUrl(db);
@@ -38,6 +43,13 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       <h1 className="text-2xl font-bold">Admin</h1>
       <AdminNav current="overview" />
       <Notice error={e} ok={ok} />
+      {builtin && (
+        <form action={removeBuiltinAdminAction} className="card space-y-2 border-amber-600">
+          <input type="hidden" name="_csrf" value={csrf} />
+          <h2 className="font-semibold">The built-in admin account still exists</h2>
+          <p className="text-sm text-zinc-400">Setup made an admin called <code>{builtin.username}</code> so you could get in. Make your own admin account (Admin &gt; Web ranks, or <code>npm run admin:register</code>), log in with it, then remove this one. It can only be removed while another working admin exists.</p>
+          <button className="btn-ghost text-red-400">Remove the built-in admin</button>
+        </form>)}
       <section className="card"><h2 className="mb-2 font-semibold">Connected servers</h2>
         {servers.length === 0 ? <p className="text-sm text-zinc-400">No server has contacted the site yet.</p> : servers.map((s) => <p key={s.id} className="text-sm">{s.name} <span className="text-zinc-500">last seen {s.lastSeenAt?.toISOString().slice(0, 16).replace("T", " ")}</span></p>)}</section>
       <section className="card space-y-2"><h2 className="font-semibold">Discord link</h2>
@@ -46,6 +58,9 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <div className="min-w-[16rem] flex-1"><label className="label" htmlFor="discordUrl">Discord invite link (empty = off)</label><input id="discordUrl" name="discordUrl" defaultValue={discordUrl} placeholder="https://discord.gg/yourcode" className="input" maxLength={200} /></div>
           <button className="btn">Save Discord link</button>
         </form>
+      </section>
+      <section className="card space-y-1"><h2 className="font-semibold">Link website accounts with Discord, Google or your own</h2>
+        <p className="text-sm text-zinc-400">Players can link their website account to a Discord or Google account (or a sign-in you add yourself). Set it up in <a className="text-amber-400" href="/admin/linking">Admin &gt; Account linking</a>. Google and Custom stay off until you turn them on.</p>
       </section>
       <section className="card space-y-2"><h2 className="font-semibold">Profiles: who may use moving pictures</h2>
         <p className="text-sm text-zinc-400">Everyone can set a still avatar and banner on their profile (PNG, JPG or WebP). Moving ones (GIF and animated WebP/PNG) are for staff. Website admins always count as staff. Also allow players holding these ranks (rank names, separated by commas):</p>

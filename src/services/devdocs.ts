@@ -14,6 +14,7 @@ export const DEV_DOCS = [
   { slug: "ranks", title: "Rank automation", file: "ranks.md" },
   { slug: "plugin", title: "Paper plugin: build, install, configure", file: "plugin.md" },
   { slug: "commands", title: "Commands, permissions, custom commands", file: "commands.md" },
+  { slug: "linking", title: "Account linking: Discord, Google, custom", file: "linking.md" },
   { slug: "codes", title: "Redeem codes", file: "codes.md" },
   { slug: "skins", title: "Skins and profile pictures", file: "skins.md" },
   { slug: "license", title: "License key", file: "license.md" },

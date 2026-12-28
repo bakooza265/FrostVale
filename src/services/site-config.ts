@@ -1,3 +1,5 @@
+import { storedMax } from "../lib/minimessage.ts";
+import { checkRich } from "../lib/rich-limit.ts";
 import type { Db, DbOrTx } from "../lib/db.ts";
 import { writeAudit } from "../lib/audit.ts";
 import { AppError } from "../lib/errors.ts";
@@ -65,7 +67,7 @@ function parseObj(raw: string | null | undefined): Record<string, unknown> {
   if (!raw) return {};
   try { const v = JSON.parse(raw); return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {}; } catch { return {}; }
 }
-const str = (v: unknown, def: string, max: number) => (typeof v === "string" ? v.slice(0, max) : def);
+const str = (v: unknown, def: string, max: number) => (typeof v === "string" ? v.slice(0, storedMax(max)) : def);
 const bool = (v: unknown, def: boolean) => (typeof v === "boolean" ? v : def);
 
 export function readGeneral(raw: string | null): SiteGeneral {
@@ -113,13 +115,11 @@ export async function getSiteGeneral(db: DbOrTx): Promise<SiteGeneral> { return 
 // ---------------------------------------------------------------- saving
 const line = (v: string, what: string, max: number) => {
   const s = v.replace(/\r?\n/g, " ").trim();
-  if (s.length > max) throw new AppError("VALIDATION", `${what}: at most ${max} characters`);
-  return s;
+  return checkRich(s, what, { max });
 };
 const para = (v: string, what: string, max: number) => {
   const s = v.replace(/\r\n/g, "\n").trim();
-  if (s.length > max) throw new AppError("VALIDATION", `${what}: at most ${max} characters`);
-  return s;
+  return checkRich(s, what, { max });
 };
 
 export async function saveGeneral(db: Db, p: SiteGeneral, actor: Actor): Promise<SiteGeneral> {

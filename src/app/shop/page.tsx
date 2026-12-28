@@ -1,3 +1,4 @@
+import { Rich } from "../Rich.tsx";
 import { randomUUID } from "node:crypto";
 import { headers } from "next/headers";
 import Link from "next/link";
@@ -5,6 +6,7 @@ import { getPrisma } from "../../lib/db.ts";
 import { csrfToken, currentAuth } from "../../web/session.ts";
 import { catalog } from "../../services/queries.ts";
 import { getBalance } from "../../services/tokens.ts";
+import { isP2wSlug } from "../../services/dual-tokens.ts";
 import { eventBalancesOf } from "../../services/events.ts";
 import { buyAction } from "../actions.ts";
 import { getShopStatus } from "../../services/shop-status.ts";
@@ -40,7 +42,7 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ e
     id: c.id, name: c.name,
     products: c.products.map((p) => ({
       id: p.id, name: p.name, description: p.description, lore: p.lore, price: p.price, currency: p.currency, imageUrl: p.imageUrl, rankName: p.rankName,
-      eventName: p.event?.name ?? null, eventEnds: p.event ? p.event.endsAt.toISOString().slice(0, 16).replace("T", " ") : null,
+      eventName: p.event && !isP2wSlug(p.event.slug) ? p.event.name : null, eventEnds: p.event && !isP2wSlug(p.event.slug) ? p.event.endsAt.toISOString().slice(0, 16).replace("T", " ") : null,
       stockRemaining: p.stockRemaining, have: balance === null ? null : p.event ? (eventBal.get(p.event.slug) ?? 0) : balance, idem: randomUUID(),
     })),
   }));
@@ -50,7 +52,7 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ e
       <div className="flex items-end justify-between"><h1 className="text-2xl font-bold">{texts.shopTitle}</h1>{balance !== null && <p className="text-sm text-zinc-400">Your balance: <b className="text-amber-400"><CountUp value={balance} /></b></p>}</div>
       <Intro text={texts.shopIntro} />
       <Notice error={e} ok={ok} />
-      {status.closed && <div role="alert" className="rounded-lg border border-red-800 bg-red-950/60 px-4 py-3 text-sm text-red-200"><b>Shop closed.</b> {status.message}</div>}
+      {status.closed && <div role="alert" className="rounded-lg border border-red-800 bg-red-950/60 px-4 py-3 text-sm text-red-200"><b>Shop closed.</b> <Rich text={status.message} /></div>}
       {!auth && <p className="text-sm text-zinc-400"><Link href="/login">Sign in</Link> or <Link href="/register">register</Link> to buy.</p>}
       {auth && balance === null && <p className="text-sm text-zinc-400">Link your Minecraft account first: <Link href="/link">link now</Link>.</p>}
       {categories.length === 0 ? <p className="text-zinc-400">The shop is empty right now.</p> : <ShopBrowser categories={shop} canBuy={canBuy} csrf={csrf} buy={buyAction} />}

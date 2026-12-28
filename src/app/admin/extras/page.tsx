@@ -25,7 +25,7 @@ export default async function AdminExtras({ searchParams }: { searchParams: Prom
       <form action={saveExtrasAction} className="space-y-4">
         <input type="hidden" name="_csrf" value={csrf} />
         <div className="card grid gap-3 sm:grid-cols-2">
-          <h2 className="font-semibold sm:col-span-2">Daily reward (/daily)</h2>
+          <h2 className="font-semibold sm:col-span-2">Daily reward (/dailyt)</h2>
           <label className="flex items-center gap-2 sm:col-span-2"><input type="checkbox" name="dailyOn" defaultChecked={c.dailyOn} /> Switched on</label>
           <div><label className="label" htmlFor="dailyBase">Reward on day 1</label><input id="dailyBase" name="dailyBase" type="number" min={0} defaultValue={c.dailyBase} className="input" /></div>
           <div><label className="label" htmlFor="dailyBonus">Extra for each streak day</label><input id="dailyBonus" name="dailyBonus" type="number" min={0} defaultValue={c.dailyBonus} className="input" /></div>

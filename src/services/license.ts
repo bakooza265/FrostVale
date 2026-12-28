@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type { DbOrTx } from "../lib/db.ts";
 import { getSetting, setSetting } from "./settings.ts";
+import { WEB_VERSION, cmpVersion } from "../lib/version.ts";
 import { LICENSE_PUBLIC_KEY, LICENSE_REQUIRED, LICENSE_SERVER_URL } from "./license-config.ts";
 
 /**
@@ -26,6 +27,7 @@ export type LicenseStatus = {
   validUntil: string | null;
   reason: string | null;       // why not licensed, as a short code
   hasKey: boolean;
+  maxVersion: string | null;   // the newest website version this license may run (null = every version)
 };
 
 export type LicenseEnv = { url: string; publicKey: string };
@@ -41,7 +43,7 @@ function pubKeyObject(b64: string): crypto.KeyObject | null {
   try { const raw = Buffer.from(b64, "base64"); return raw.length === 32 ? crypto.createPublicKey({ key: Buffer.concat([SPKI_PREFIX, raw]), format: "der", type: "spki" }) : null; } catch { return null; }
 }
 
-type Payload = { product: string; licensee: string; instance: string; nonce: string; expires: string | null; issuedAt: string; validUntil: string };
+type Payload = { product: string; licensee: string; instance: string; nonce: string; expires: string | null; issuedAt: string; validUntil: string; maxVersion?: string | null };
 export type StoredToken = { payload: string; sig: string; checkedAt: string };
 
 /** Pure check of a signed answer. Returns the payload when it is genuine, for this site, and still in date. */
@@ -121,7 +123,7 @@ async function evaluate(db: DbOrTx, opts: RefreshOpts): Promise<LicenseStatus> {
   const cfg = licenseEnv(opts.env);
   const configured = !!cfg.url && !!pubKeyObject(cfg.publicKey);
   const key = await currentKey(db, opts.env);
-  const base: LicenseStatus = { licensed: false, configured, licensee: null, expires: null, validUntil: null, reason: null, hasKey: !!key };
+  const base: LicenseStatus = { licensed: false, configured, licensee: null, expires: null, validUntil: null, reason: null, hasKey: !!key, maxVersion: null };
   if (!configured) return { ...base, reason: "not_configured" };
   if (!key) return { ...base, reason: "no_key" };
   const instance = await instanceId(db);
@@ -138,7 +140,12 @@ async function evaluate(db: DbOrTx, opts: RefreshOpts): Promise<LicenseStatus> {
     ({ st, check } = await read());
     if (!check?.ok) return { ...base, reason: why ?? (check?.ok === false ? check.reason : "refused") };
   }
-  if (check?.ok) return { ...base, licensed: true, licensee: check.p.licensee, expires: check.p.expires, validUntil: check.p.validUntil };
+  if (check?.ok) {
+    const maxVersion = check.p.maxVersion ?? null;
+    // A website newer than the license allows stays shut until the seller's update key is entered (Admin > License).
+    if (maxVersion && cmpVersion(WEB_VERSION, maxVersion) > 0) return { ...base, licensee: check.p.licensee, expires: check.p.expires, validUntil: check.p.validUntil, maxVersion, reason: "update_key_needed" };
+    return { ...base, licensed: true, licensee: check.p.licensee, expires: check.p.expires, validUntil: check.p.validUntil, maxVersion };
+  }
   return { ...base, reason: (await getSetting(db, K.reason)) || (check ? check.reason : "unreachable") };
 }
 
@@ -151,7 +158,7 @@ export async function getLicenseStatus(db: DbOrTx, opts: RefreshOpts = {}): Prom
     if (cache && cache.sig === sig && Date.now() - cache.at < CACHE_MS) return cache.status;
     if (inflight) return inflight;
   }
-  const run = evaluate(db, opts).catch((): LicenseStatus => ({ licensed: false, configured: true, licensee: null, expires: null, validUntil: null, reason: "error", hasKey: false }))
+  const run = evaluate(db, opts).catch((): LicenseStatus => ({ licensed: false, configured: true, licensee: null, expires: null, validUntil: null, reason: "error", hasKey: false, maxVersion: null }))
     .then(async (status) => { if (useCache) { let after = sig; try { after = await stateSignature(db); } catch { /* keep */ } cache = { at: Date.now(), sig: after, status }; } return status; });
   if (useCache) { inflight = run.finally(() => { inflight = null; }); return inflight; }
   return run;
@@ -173,6 +180,9 @@ export const REASON_TEXT: Record<string, string> = {
   bad_request: "The license server did not understand the request.",
   rate_limited: "The license server is busy, try again in a minute.",
   error: "The license could not be checked (database problem).",
+  update_key_needed: "This version of NovaVault is newer than your license allows. Enter the update key from the seller in Admin > License (Update key).",
+  bad_update_key: "That update key is not valid for this license.",
+  update_key_used: "That update key was already used.",
 };
 export const reasonText = (r: string | null) => (r ? REASON_TEXT[r] ?? `License problem (${r}).` : "");
 
@@ -183,6 +193,34 @@ export async function activateLicenseKey(db: DbOrTx, key: string, opts: RefreshO
   await setSetting(db, K.key, k);
   await setSetting(db, K.tried, "");
   const why = await refreshLicense(db, opts);
+  resetLicenseCache();
+  return why;
+}
+
+/**
+ * Uses an update key the seller made: the license server raises this license's newest allowed version, then we ask again.
+ * Returns null when it worked, otherwise a short reason code.
+ */
+export async function applyUpdateKey(db: DbOrTx, code: string, opts: RefreshOpts = {}): Promise<string | null> {
+  const c = code.trim().toUpperCase();
+  if (!/^UPD-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(c)) return "bad_update_key";
+  const cfg = licenseEnv(opts.env);
+  if (!cfg.url || !pubKeyObject(cfg.publicKey)) return "not_configured";
+  const key = await currentKey(db, opts.env);
+  if (!key) return "no_key";
+  let res: Response, data: { ok?: boolean; reason?: string };
+  try {
+    res = await (opts.fetchImpl ?? fetch)(cfg.url.replace(/\/+$/, "") + "/v1/update", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key, code: c }), signal: AbortSignal.timeout(8000),
+    });
+    data = (await res.json()) as typeof data;
+  } catch { return "unreachable"; }
+  if (!data.ok) {
+    if (res.status === 429 || res.status >= 500) return "unreachable";
+    return typeof data.reason === "string" && /^[a-z_]{3,30}$/.test(data.reason) ? data.reason : "refused";
+  }
+  await setSetting(db, K.tried, "");
+  const why = await refreshLicense(db, opts);   // fetches the new signed answer, which now carries the higher limit
   resetLicenseCache();
   return why;
 }

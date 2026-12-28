@@ -1,3 +1,4 @@
+import { gameTable, getLangs, setGameDefaults } from "../services/languages.ts";
 import { TOP_PERIODS, topForPeriod } from "../services/top-period.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -12,7 +13,7 @@ import { confirmInGame } from "../services/linking.ts";
 import { recordPlaytime } from "../services/playtime.ts";
 import { getVoteConfig, getVoteMode, listVoteSites, recordVote, WEBSITE_SERVICE } from "../services/votes.ts";
 import { createRank, deleteRank, grantRank, listRanks, ranksOf, revokeRank, setRankCommands, updateRank } from "../services/ranks.ts";
-import { activateLicenseKey, getLicenseStatus, reasonText, refreshLicense, resetLicenseCache } from "../services/license.ts";
+import { applyUpdateKey, activateLicenseKey, getLicenseStatus, reasonText, refreshLicense, resetLicenseCache } from "../services/license.ts";
 import { listWebAdmins, setWebAdmin } from "../services/web-admins.ts";
 import { giveWebRank, listWebRanks } from "../services/web-ranks.ts";
 import { createPurchase } from "../services/purchases.ts";
@@ -97,6 +98,8 @@ export const schemas = {
   }),
   skin: z.object({ mcUuid: z.string().min(32).max(36), textures: z.string().max(6000).optional() }),
   heartbeat: z.object({ players: z.number().int().min(0).max(100000), maxPlayers: z.number().int().min(0).max(100000), tps: z.number().min(0).max(1000).optional(), role: z.enum(["main", "backup"]).optional() }),
+  // The plugin tells the website which in-game messages it has (key -> English text) and gets back the wording for the server's chosen language.
+  messages: z.object({ defaults: z.record(z.string().max(60), z.string().max(2000)).optional() }),
   balances: z.object({ limit: z.number().int().min(1).max(10000).default(5000) }),
   top: z.object({ limit: z.number().int().min(1).max(50).default(10), period: z.enum(TOP_PERIODS).default("alltime") }),
   history: z.object({ mcUuid: uuidStr, limit: z.number().int().min(1).max(50).default(10) }),
@@ -137,7 +140,7 @@ export const schemas = {
     actorName: z.string().min(1).max(32),
   }),
   license: z.object({
-    action: z.enum(["status", "set", "check"]),
+    action: z.enum(["status", "set", "check", "update"]),
     key: z.string().max(40).optional(),
     actorName: z.string().min(1).max(32),
   }),
@@ -253,6 +256,12 @@ const handlers: { [R in Route]: (c: Ctx, body: z.output<(typeof schemas)[R]>) =>
 
   async heartbeat(c, b) { await recordCheck(c.db, { source: b.role === "backup" ? "BACKUP" : "PLUGIN", up: true, players: b.players, maxPlayers: b.maxPlayers, tps: b.tps }); return { ok: true }; },
 
+  async messages(c, b) {
+    if (b.defaults) await setGameDefaults(c.db, b.defaults);
+    const l = await getLangs(c.db);
+    return { language: l.defaultGame, messages: gameTable(l, l.defaultGame) };
+  },
+
   async balances(c, b) { return allBalances(c.db, b.limit); },
 
   async eventsync(c, b) { return eventSnapshot(c.db, b.mcUuids, b.topSize); },
@@ -347,7 +356,7 @@ const handlers: { [R in Route]: (c: Ctx, body: z.output<(typeof schemas)[R]>) =>
     const account = await findAccountByUuid(c.db, normalizeUuid(b.mcUuid));
     const user = account?.userId ? await c.db.user.findUnique({ where: { id: account.userId } }) : null;
     if (!account || !user || user.status !== "ACTIVE") {
-      throw new AppError("ACCOUNT_NOT_LINKED", "Create a website account and link it with /rconfirmt before buying");
+      throw new AppError("ACCOUNT_NOT_LINKED", "Create a website account and link it with /confirmt before buying");
     }
     const r = await createPurchase(c.db, {
       mcAccountId: account.id, userId: user.id, productId: b.productId, source: "GAME", idempotencyKey: b.idempotencyKey,
@@ -413,6 +422,10 @@ const handlers: { [R in Route]: (c: Ctx, body: z.output<(typeof schemas)[R]>) =>
     if (b.action === "set") {
       if (!b.key) throw new AppError("VALIDATION", "Missing license key");
       why = await activateLicenseKey(c.db, b.key);
+      resetLicenseCache();
+    } else if (b.action === "update") {
+      if (!b.key) throw new AppError("VALIDATION", "Missing update key");
+      why = await applyUpdateKey(c.db, b.key);
       resetLicenseCache();
     } else if (b.action === "check") {
       why = await refreshLicense(c.db);

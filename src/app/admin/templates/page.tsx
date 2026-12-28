@@ -60,13 +60,14 @@ export default async function AdminTemplates({ searchParams }: { searchParams: P
       <AdminNav current="templates" />
       <Notice error={e} ok={ok} />
 
-      <section className="card space-y-3">
-        <h2 className="font-semibold">Import a template pack</h2>
+      <section id="import" className="card space-y-3">
+        <h2 className="font-semibold">Other: import a template pack (file or direct file link)</h2>
         <p className="text-sm text-zinc-400">A pack is one small file (<code>.novavault-template.json</code>) with the home page wording and, if the maker added one, a theme. Packs are plain data only: no scripts, links or pictures, so installing one cannot do anything except change how your site reads and looks. Nothing you already have is replaced.</p>
         <form action={installPackAction} encType="multipart/form-data" className="space-y-3">
           <input type="hidden" name="_csrf" value={csrf} />
           <div><label className="label" htmlFor="packFile">Pack file</label><input id="packFile" name="file" type="file" accept=".json,application/json" className="input" /></div>
           <div><label className="label" htmlFor="packText">…or paste the pack text</label><textarea id="packText" name="pack" rows={4} className="input font-mono text-xs" placeholder='{"format":"novavault-template", ...}' /></div>
+          <div><label className="label" htmlFor="packUrl">…or a direct link to a pack file (https://…/name.novavault-template.json)</label><input id="packUrl" name="url" type="url" inputMode="url" className="input font-mono text-xs" placeholder="https://example.com/my-pack.novavault-template.json" maxLength={500} /></div>
           <button className="btn">Install pack</button>
         </form>
       </section>
@@ -82,6 +83,7 @@ export default async function AdminTemplates({ searchParams }: { searchParams: P
               <input type="radio" name="template" value={t.id} defaultChecked={t.id === active.id} className="mt-1" />
               <span><b>{t.label}</b>{!builtinIds.has(t.id) && <span className="ml-2 rounded bg-zinc-800 px-1.5 text-[11px] text-zinc-300">yours</span>}<br /><span className="text-zinc-400">{t.about}</span></span>
             </label>))}
+          <a href="#import" className="flex gap-2 rounded-lg border border-dashed border-zinc-600 p-3 text-sm hover:border-amber-400"><span aria-hidden="true">＋</span><span><b>Other (file or direct file link)</b><br /><span className="text-zinc-400">Bring a template pack from a file or a link. Opens the import box below.</span></span></a>
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="branding" value="1" /> Also set the site name and the starting theme that go with it</label>
         <button className="btn">Use this template</button>

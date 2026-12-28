@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { getPrisma } from "../../lib/db.ts";
 import { csrfToken, currentAuth } from "../../web/session.ts";
+import { getDual, isP2wSlug } from "../../services/dual-tokens.ts";
 import { eventBalancesOf, listEvents } from "../../services/events.ts";
-import { redeemVoucherAction } from "../actions.ts";
+import { redeemVoucherAction, requestP2wAction } from "../actions.ts";
 import { Notice } from "../Notice.tsx";
 import { getSiteTexts } from "../../services/site-config.ts";
 import { Intro } from "../Intro.tsx";
@@ -18,7 +19,8 @@ export default async function Events({ searchParams }: { searchParams: Promise<{
   const auth = await currentAuth();
   const acct = auth?.user.status === "ACTIVE" ? await db.minecraftAccount.findUnique({ where: { userId: auth.user.id } }) : null;
   const mine = acct ? new Map((await eventBalancesOf(db, acct.id)).map((x) => [x.slug, x.balance])) : new Map<string, number>();
-  const events = (await listEvents(db)).filter((x) => x.status === "live" || x.status === "soon");
+  const dual = await getDual(db);
+  const events = (await listEvents(db)).filter((x) => (x.status === "live" || x.status === "soon") && (!isP2wSlug(x.slug) || dual.enabled));
   const csrf = auth ? await csrfToken() : "";
   return (
     <div className="space-y-6">
@@ -31,8 +33,14 @@ export default async function Events({ searchParams }: { searchParams: Promise<{
         {events.map((ev) => (
           <div key={ev.slug} className="card space-y-1">
             <h2 className="font-semibold">{ev.name}</h2>
-            <p className="text-sm text-zinc-400">{ev.status === "live" ? `Live until ${when(ev.endsAt)}` : `Starts ${when(ev.startsAt)}`}</p>
+            {isP2wSlug(ev.slug) ? <p className="text-sm text-zinc-400">Bought with real money. Ask the staff.</p> : <p className="text-sm text-zinc-400">{ev.status === "live" ? `Live until ${when(ev.endsAt)}` : `Starts ${when(ev.startsAt)}`}</p>}
             {acct && <p className="text-sm">Your {ev.tokenName}: <b className="text-orange-400">{mine.get(ev.slug) ?? 0}</b></p>}
+            {isP2wSlug(ev.slug) && dual.alertsOn && (acct ? (
+              <form action={requestP2wAction} className="space-y-2 pt-2">
+                <input type="hidden" name="_csrf" value={csrf} /><input type="hidden" name="slug" value={ev.slug} />
+                <div className="flex gap-2"><input name="amount" type="number" min="1" max="100000" defaultValue="100" className="input w-28" aria-label="How many" /><input name="note" maxLength={200} className="input grow" placeholder="Note for the staff (optional)" /></div>
+                <button className="btn-ghost">Ask the staff for {ev.tokenName}</button>
+              </form>) : <p className="text-sm text-zinc-400">Link your account to ask for {ev.tokenName}.</p>)}
           </div>))}
       </div>
       {auth && acct ? (

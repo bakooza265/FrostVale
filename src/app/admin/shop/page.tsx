@@ -4,7 +4,8 @@ import { csrfToken, currentAuth } from "../../../web/session.ts";
 import { listShopForAdmin } from "../../../services/catalog-admin.ts";
 import { deleteCategoryAction, deleteProductAction, saveCategoryAction, saveProductAction } from "../../actions.ts";
 import { getShopStatus } from "../../../services/shop-status.ts";
-import { importShopPackAction, saveShopStatusAction } from "../../actions.ts";
+import { importPremadeShopAction, importShopPackAction, saveShopStatusAction } from "../../actions.ts";
+import { PREMADE_SHOP_PACKS } from "../../../services/premade-shop.ts";
 import { SHOP_PACK_EXAMPLE, buildShopPack, shopPackToText } from "../../../services/shop-pack.ts";
 import { AdminNav } from "../AdminNav.tsx";
 import { Notice } from "../../Notice.tsx";
@@ -30,6 +31,7 @@ function ProductForm({ csrf, categoryId, p }: { csrf: string; categoryId: string
         <input name="imageUrl" defaultValue={p?.imageUrl ?? ""} className="input mt-2" placeholder="https://i.imgur.com/example.png (empty = no picture)" /></div>
       <div className="sm:col-span-2"><label className="label">Rank given when bought (optional, the rank id like vip; set Type to RANK)</label><input name="rankName" defaultValue={p?.rankName ?? ""} className="input" placeholder="vip" maxLength={32} /></div>
       <div className="sm:col-span-2"><label className="label">Event id (optional, like halloween). The price is then in that event's tokens and the item is only on sale while the event runs.</label><input name="eventSlug" defaultValue={p?.event?.slug ?? ""} className="input" placeholder="halloween" maxLength={32} /></div>
+      <label className="sm:col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" name="cosmeticOnly" defaultChecked={p?.cosmeticOnly ?? false} /> Cosmetic / perk only (gives no gameplay advantage). Needed for items sold with pay-to-win tokens (event id <code>p2w</code>) unless the owner allowed pay-to-win.</label>
       <div className="sm:col-span-2"><label className="label">In-game description lines (one per line, colors allowed)</label><textarea name="lore" rows={3} defaultValue={(p?.lore ?? []).join("\n")} className="input font-mono" /></div>
       <div className="sm:col-span-2"><label className="label">What the server runs when it is bought (one command per line, no slash). Use {"{player}"} for the buyer.</label>
         <textarea name="commands" rows={3} defaultValue={(p?.commands ?? []).join("\n")} className="input font-mono" placeholder="give {player} diamond 5" /></div>
@@ -63,9 +65,22 @@ export default async function AdminShop({ searchParams }: { searchParams: Promis
         <form action={saveShopStatusAction} className="grid gap-3 sm:grid-cols-2">
           {hidden}
           <div><label className="label">Status</label><select name="closed" defaultValue={status.closed ? "1" : "0"} className="input"><option value="0">Open</option><option value="1">Closed</option></select></div>
-          <div className="sm:col-span-2"><label className="label">Message shown to players (plain text, up to 200 characters)</label><input name="message" defaultValue={status.message} className="input" maxLength={200} /></div>
+          <div className="sm:col-span-2"><label className="label">Message shown to players (up to 400 characters). Colours work: MiniMessage like &lt;gradient:#ff8800:#ffdd00&gt;Back soon!&lt;/gradient&gt; or &lt;#ff5555&gt;, and &amp;c / &amp;#ff8800 codes.</label><input name="message" defaultValue={status.message} className="input font-mono" maxLength={400} />
+            <p className="mt-1 text-sm">Preview: <Rich text={status.message} /></p></div>
           <div><button className="btn">Save</button></div>
         </form>
+      </section>
+      <section className="card space-y-3">
+        <h2 className="font-semibold">Premade packs (nothing goes on sale)</h2>
+        <p className="text-sm text-zinc-400">Ready-made categories and items. Everything arrives <b>switched off</b>, so nothing is for sale until you read the commands, set your own prices and switch items on. Adding one twice changes nothing.</p>
+        <ul className="space-y-2">
+          {PREMADE_SHOP_PACKS.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-center gap-3">
+              <form action={importPremadeShopAction}>{hidden}<input type="hidden" name="id" value={p.id} /><button className="btn-ghost">Add</button></form>
+              <span className="text-sm"><b>{p.label}</b> <span className="text-zinc-400">{p.about} ({p.pack.categories.reduce((n, c) => n + c.items.length, 0)} items)</span></span>
+            </li>
+          ))}
+        </ul>
       </section>
       <section className="card space-y-3">
         <h2 className="font-semibold">Shop pack (JSON): export, edit, check, import</h2>

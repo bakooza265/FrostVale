@@ -42,21 +42,21 @@ export default async function Profile({ params }: { params: Promise<{ name: stri
   const h = Math.floor(p.playtimeSeconds / 3600);
   return (
     <article className="space-y-4">
-      <div className="overflow-hidden rounded-xl border border-zinc-800">
-        <div className="relative h-32 w-full sm:h-44" style={p.hasBanner ? undefined : { background: "linear-gradient(135deg, var(--a500), var(--z800, #222))" }}>
+      <div className="pf-hero overflow-hidden rounded-xl border border-zinc-800">
+        <div className="pf-banner relative h-32 w-full sm:h-44" style={p.hasBanner ? undefined : { background: "linear-gradient(135deg, var(--a500), var(--z800, #222))" }}>
           {p.hasBanner && <img src={`/api/profile/${p.userId}/banner?v=${p.version}`} alt="" className="h-full w-full object-cover" />}
           <BannerFx effect={look.banner} />
         </div>
         <div className="flex flex-wrap items-end gap-4 bg-zinc-900/60 px-4 pb-4">
           <div className="-mt-12"><FrameWrap effect={look.frame}><ProfileAvatar userId={p.userId} hasAvatar={p.hasAvatar} version={p.version} skin={skin ? { id: p.accountId, v: skin.updatedAt.getTime() } : null} name={p.username} /></FrameWrap></div>
           <div className="min-w-0 grow pt-3">
-            <h1 className="truncate text-2xl font-bold"><FxName text={p.displayName} effect={look.name} /></h1>
+            <h1 className="truncate text-2xl font-bold">{p.colorName ? <Rich text={p.displayName} /> : <FxName text={p.displayName} effect={look.name} />}</h1>
             <p className="flex flex-wrap items-center gap-2 text-sm text-zinc-400">
               <span>{p.username}</span>
               {badges.map((r) => <span key={`w-${r.name}`} className="rounded-full border border-zinc-600 bg-zinc-800/80 px-2 py-0.5 text-xs" title="Website rank"><Rich text={r.display} /></span>)}
-              {p.staff && badges.length === 0 && <span className="rounded-full bg-amber-900/60 px-2 py-0.5 text-xs text-amber-200">Staff</span>}
+              {p.staff && badges.length === 0 && <span className="pf-staff">★ Staff</span>}
               {look.badges.map((b) => <ShopBadge key={`pi-${b.id}`} item={b} />)}
-              {x.onlineNow && <span className="rounded-full bg-emerald-900/60 px-2 py-0.5 text-xs text-emerald-200">Online now</span>}
+              {x.onlineNow && <span className="pf-online rounded-full bg-emerald-900/60 px-2 py-0.5 text-xs text-emerald-200">Online now</span>}
               {ranks.map((r) => <span key={r.name}><Rich text={r.displayName} animated={r.animated} /></span>)}
             </p>
           </div>
@@ -64,15 +64,15 @@ export default async function Profile({ params }: { params: Promise<{ name: stri
         </div>
       </div>
       {p.bio && <section className="card"><p className="whitespace-pre-wrap break-words text-sm">{p.bio}</p></section>}
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {p.balance !== null && <div className="card"><p className="label">{b.Many}</p><p className="text-2xl font-bold text-amber-400">{p.balance}</p></div>}
-        <div className="card"><p className="label">Playtime</p><p className="text-2xl font-bold">{h}h</p></div>
-        {x.playtimePlace !== null && <div className="card"><p className="label">Playtime place</p><p className="text-2xl font-bold">#{x.playtimePlace}</p><p className="text-xs text-zinc-500">of {x.players} players</p></div>}
-        <div className="card"><p className="label">Purchases</p><p className="text-2xl font-bold">{x.purchases}</p></div>
-        <div className="card"><p className="label">Votes</p><p className="text-2xl font-bold">{x.votes}</p></div>
-        <div className="card"><p className="label">Account</p><p className="text-lg font-semibold">{x.accountType === "PREMIUM" ? "Premium" : "Offline"}</p></div>
-        <div className="card"><p className="label">First seen</p><p className="text-lg font-semibold">{day(p.joinedAt)}</p></div>
-        <div className="card"><p className="label">{x.onlineNow ? "Status" : "Last seen"}</p><p className="text-lg font-semibold">{x.onlineNow ? "Online now" : day(p.lastSeenAt)}</p></div>
+      <section className="pf-section-in grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {p.balance !== null && <div className="card pf-stat"><span className="pf-ico" aria-hidden="true">🪙</span><p className="label">{b.Many}</p><p className="text-2xl font-bold text-amber-400">{p.balance}</p></div>}
+        <div className="card pf-stat"><span className="pf-ico" aria-hidden="true">⏱️</span><p className="label">Playtime</p><p className="text-2xl font-bold">{h}h</p></div>
+        {x.playtimePlace !== null && <div className="card pf-stat"><span className="pf-ico" aria-hidden="true">🏅</span><p className="label">Playtime place</p><p className="text-2xl font-bold">#{x.playtimePlace}</p><p className="text-xs text-zinc-500">of {x.players} players</p></div>}
+        <div className="card pf-stat"><span className="pf-ico" aria-hidden="true">🛒</span><p className="label">Purchases</p><p className="text-2xl font-bold">{x.purchases}</p></div>
+        <div className="card pf-stat"><span className="pf-ico" aria-hidden="true">🗳️</span><p className="label">Votes</p><p className="text-2xl font-bold">{x.votes}</p></div>
+        <div className="card pf-stat"><span className="pf-ico" aria-hidden="true">🎮</span><p className="label">Account</p><p className="text-lg font-semibold">{x.accountType === "PREMIUM" ? "Premium" : "Offline"}</p></div>
+        <div className="card pf-stat"><span className="pf-ico" aria-hidden="true">📅</span><p className="label">First seen</p><p className="text-lg font-semibold">{day(p.joinedAt)}</p></div>
+        <div className="card pf-stat"><span className="pf-ico" aria-hidden="true">👀</span><p className="label">{x.onlineNow ? "Status" : "Last seen"}</p><p className="text-lg font-semibold">{x.onlineNow ? "Online now" : day(p.lastSeenAt)}</p></div>
       </section>
       <section className="card space-y-3">
         <h2 className="font-semibold">Badges</h2>

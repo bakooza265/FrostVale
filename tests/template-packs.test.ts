@@ -143,3 +143,13 @@ describe("sharing a personal theme with a code", () => {
     expect(mineFromCode("ts1-ffffff-ffffff-cccccc-fefefe-999999-ff0000")!.split("-")[3]).toBe("000000");
   });
 });
+
+describe("direct link import", () => {
+  it("safeGet refuses non-https and private addresses (so a pack link can not reach inside your network)", async () => {
+    const { safeGet } = await import("../src/services/skins.ts");
+    await expect(safeGet("http://example.com/a.json", 100)).rejects.toThrow(/https/);
+    await expect(safeGet("https://127.0.0.1/a.json", 100)).rejects.toThrow(/Could not reach/);
+    await expect(safeGet("https://localhost/a.json", 100)).rejects.toThrow(/Could not reach/);
+    await expect(safeGet("https://user:pw@example.com/a.json", 100)).rejects.toThrow(/https/);
+  });
+});

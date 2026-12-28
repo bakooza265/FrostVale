@@ -12,8 +12,13 @@ import { AppError } from "../lib/errors.ts";
 import { adminAdjustTokens } from "../services/admin-tokens.ts";
 import { login, registerUser, reissueLinkCode } from "../services/auth.ts";
 import { createPurchase } from "../services/purchases.ts";
+import { removeBuiltinAdmin } from "../services/builtin-admin.ts";
+import { createLanguage, deleteLanguage, exportLanguage, importLanguage, setDefaults, setStrings, updateLanguage, getLangs, type Ns } from "../services/languages.ts";
+import { LANG_COOKIE } from "../lib/i18n/server.ts";
+import { getDual, requestP2wTokens, saveDualConfig, setDualEnabled, setP2wPolicy } from "../services/dual-tokens.ts";
+import { notify, saveRoutes, TOPICS, MODES, type Mode, type Route, type Topic } from "../services/notify.ts";
 import { requireAdmin, requireLinked } from "../services/authz.ts";
-import { activateLicenseKey, reasonText, refreshLicense, resetLicenseCache } from "../services/license.ts";
+import { applyUpdateKey, activateLicenseKey, reasonText, refreshLicense, resetLicenseCache } from "../services/license.ts";
 import { revokeSession } from "../services/sessions.ts";
 import { setEarningFromAdmin, validateRate } from "../services/settings.ts";
 import { findAccountByUsername } from "../services/queries.ts";
@@ -26,6 +31,13 @@ import { clearSkin, setSkin } from "../services/skins.ts";
 import { clearProfileImage, saveProfileImage, saveProfileText, setStaffRanks } from "../services/profiles.ts";
 import { setDiscordUrl, setServerInfo } from "../services/server-info.ts";
 import { getBranding, setBranding } from "../services/branding.ts";
+import { authorizeUrl, getProviderConfig, isProvider, saveProviderConfig, unlinkAccount } from "../services/oauth-link.ts";
+import { siteOrigin } from "../services/connect.ts";
+import { consume } from "../lib/rate-limit.ts";
+import { randomBytes } from "node:crypto";
+import { headers } from "next/headers";
+import { OAUTH_STATE_COOKIE } from "../web/session.ts";
+import { saveLinkCodePrefix } from "../services/link-codes.ts";
 import { MENU_KEYS, TEXT_FIELDS, deleteSitePage, saveGeneral, saveHome, saveMenu, saveSitePage, saveTexts, type MenuKey, type TextKey } from "../services/site-config.ts";
 import { createCodes, deleteCode, redeemAnyCode, setCodeEnabled } from "../services/codes.ts";
 import { getExtras, saveExtras } from "../services/extras.ts";
@@ -37,6 +49,12 @@ import { deleteWebRank, giveWebRank, saveWebRank } from "../services/web-ranks.t
 import { buyItem, deleteItem, saveItem, setEquipped } from "../services/profile-shop.ts";
 import { installPack, parsePack, slugify } from "../services/template-pack.ts";
 import { importShopPack } from "../services/shop-pack.ts";
+import { PREMADE_SHOP_PACKS } from "../services/premade-shop.ts";
+import { giveItem, installPremadeProfileItems, removeItem, setBadges } from "../services/profile-admin.ts";
+import { safeGet } from "../services/skins.ts";
+import { claimPendingName, createStaffAccount, setColorName } from "../services/staff-accounts.ts";
+import { saveAdConfig } from "../services/ads.ts";
+import { saveAntiInspect } from "../services/anti-inspect.ts";
 import { COLOR_KEYS, deleteCustomTheme, resetBuiltinOverride, saveBuiltinOverride, listCustomThemes, mineCookie, mineFromCode, parseMine, saveCustomTheme } from "../services/themes.ts";
 import { deleteCategory, deleteProduct, saveCategory, saveProduct } from "../services/catalog-admin.ts";
 import { createVouchers, deleteEvent, parseEventDate, redeemVoucher, saveEvent, setEventEnabled } from "../services/events.ts";
@@ -81,6 +99,44 @@ export async function logoutAction(form: FormData) {
   } catch { /* already signed out */ }
   await clearSessionCookies();
   redirect("/");
+}
+
+/** First login of an account an admin made with player name "*": asks which Minecraft name it is for, then shows the link code. */
+export async function claimNameAction(form: FormData) {
+  try {
+    const ctx = await guard(form);
+    await claimPendingName(getPrisma(), ctx.user.id, { minecraftUsername: str(form, "minecraftUsername"), accountType: str(form, "accountType") });
+    const r = await reissueLinkCode(getPrisma(), ctx.user.id, await clientContext());
+    await flashCode(r.linkCode);
+  } catch (e) { return fail("/link", e); }
+  redirect("/link");
+}
+
+/** Admin: make a tester / staff / admin account (same as `npm run admin:register`). */
+export async function createStaffAccountAction(form: FormData) {
+  let ok = "";
+  try {
+    const ctx = requireAdmin(await guard(form));
+    const r = await createStaffAccount(getPrisma(), {
+      websiteName: str(form, "websiteName"), playerName: str(form, "playerName") || "*", password: String(form.get("password") ?? ""), confirmPassword: String(form.get("confirmPassword") ?? ""),
+      preGivenRank: str(form, "rank"), allowColors: form.get("allowColors") === "on", accountType: str(form, "accountType") === "OFFLINE" ? "OFFLINE" : "PREMIUM",
+    }, actorOf(ctx));
+    ok = `Account "${r.websiteName}" made${r.rank ? ` with rank ${r.rank}` : ""}. Login name: ${r.loginName}${r.namePending ? " (they are asked for the real Minecraft name at first login)" : ""}. They finish with /confirmt in game.`;
+  } catch (e) { return fail("/admin/webranks", e); }
+  redirect(flashUrl("/admin/webranks", "ok", ok.slice(0, 500)));
+}
+
+/** Admin: allow or forbid colour codes in one person's display name. */
+export async function setColorNameAction(form: FormData) {
+  let ok = "";
+  try {
+    const ctx = requireAdmin(await guard(form));
+    const on = str(form, "mode") !== "off";
+    const name = await setColorName(getPrisma(), { player: str(form, "player"), on }, actorOf(ctx));
+    ok = on ? `${name} may now use colours in their display name.` : `${name} may no longer use colours in their display name.`;
+  } catch (e) { return fail("/admin/webranks", e); }
+  revalidatePath("/u/[name]", "page");
+  redirect(flashUrl("/admin/webranks", "ok", ok));
 }
 
 export async function newCodeAction(form: FormData) {
@@ -263,6 +319,52 @@ export async function adminDiscordAction(form: FormData) {
   redirect(flashUrl("/admin", "ok", message));
 }
 
+/** Admin: one sign-in provider's switch, Client ID and Secret (empty ID = off; Google and Custom start off). */
+export async function adminOauthAction(form: FormData) {
+  let message = "";
+  try {
+    const a = requireAdmin(await guard(form));
+    const provider = str(form, "provider");
+    if (!isProvider(provider)) throw new AppError("VALIDATION", "Unknown provider");
+    const custom = provider === "custom" ? { label: str(form, "label"), authorizeUrl: str(form, "authorizeUrl"), tokenUrl: str(form, "tokenUrl"), userinfoUrl: str(form, "userinfoUrl"), scope: str(form, "scope"), idField: str(form, "idField") || "id", nameField: str(form, "nameField") || "name" } : undefined;
+    await saveProviderConfig(getPrisma(), provider, { enabled: str(form, "enabled") === "1", clientId: str(form, "clientId"), clientSecret: str(form, "clientSecret"), custom }, { actorUserId: a.user.id });
+    message = !str(form, "clientId").trim() ? "Turned off and cleared." : str(form, "enabled") === "1" ? "Saved. Players now see the Link button in Settings." : "Saved, but it is still switched off (tick the box to turn it on).";
+  } catch (e) { return fail("/admin/linking", e); }
+  revalidatePath("/", "layout");
+  redirect(flashUrl("/admin/linking", "ok", message));
+}
+
+/** Player: "Link ..." sends them to the provider to approve; the way back is /api/discord/callback or /api/oauth/callback/<provider>. */
+export async function oauthStartAction(form: FormData) {
+  let to = "";
+  try {
+    const a = await guard(form);
+    const provider = str(form, "provider");
+    if (!isProvider(provider)) throw new AppError("VALIDATION", "Unknown provider");
+    const db = getPrisma();
+    await consume(db, `oauth:start:${a.user.id}`, 10, 3600);
+    const cfg = await getProviderConfig(db, provider);
+    if (!cfg.enabled) throw new AppError("VALIDATION", `Linking with ${cfg.label} is not turned on on this website.`);
+    const h = await headers();
+    const origin = siteOrigin(process.env, h.get("x-forwarded-host") ?? h.get("host"), h.get("x-forwarded-proto"));
+    const state = randomBytes(24).toString("hex");
+    (await cookies()).set(OAUTH_STATE_COOKIE(), `${provider}:${state}`, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 600 });
+    to = authorizeUrl(cfg, origin, state);
+  } catch (e) { return fail("/settings", e); }
+  redirect(to);
+}
+
+export async function oauthUnlinkAction(form: FormData) {
+  try {
+    const a = await guard(form);
+    const provider = str(form, "provider");
+    if (!isProvider(provider)) throw new AppError("VALIDATION", "Unknown provider");
+    await unlinkAccount(getPrisma(), a.user.id, provider, await clientContext());
+  } catch (e) { return fail("/settings", e); }
+  revalidatePath("/settings");
+  redirect(flashUrl("/settings", "ok", "Unlinked"));
+}
+
 export async function saveBrandingAction(form: FormData) {
   try {
     const ctx = requireAdmin(await guard(form));
@@ -287,13 +389,27 @@ export async function saveLicenseAction(form: FormData) {
   redirect(why ? flashUrl("/admin/license", "e", reasonText(why)) : flashUrl("/admin/license", "ok", "License is active"));
 }
 
+export async function updateKeyAction(form: FormData) {
+  let why: string | null;
+  try {
+    requireAdmin(await guard(form));
+    const code = str(form, "code");
+    if (!code) return fail("/admin/license", new AppError("VALIDATION", "Type the update key first"));
+    why = await applyUpdateKey(getPrisma(), code);
+    resetLicenseCache();
+  } catch (e) { return fail("/admin/license", e); }
+  revalidatePath("/", "layout");
+  redirect(why ? flashUrl("/admin/license", "e", reasonText(why)) : flashUrl("/admin/license", "ok", "Update key accepted"));
+}
+
 export async function profileTextAction(form: FormData) {
+  const dest = form.get("from") === "settings" ? "/settings" : "/account";
   try {
     const ctx = requireLinked(await guard(form));
     await saveProfileText(getPrisma(), ctx.user.id, { bio: str(form, "bio"), isPublic: form.get("isPublic") === "1" });
-  } catch (e) { return fail("/account", e); }
+  } catch (e) { return fail(dest, e); }
   revalidatePath("/u/[name]", "page");
-  redirect(flashUrl("/account", "ok", "Profile saved") + "#profile");
+  redirect(flashUrl(dest, "ok", "Profile saved") + (dest === "/account" ? "#profile" : ""));
 }
 
 export async function profileImageAction(form: FormData) {
@@ -367,6 +483,17 @@ export async function leaderboardLinkedOnlyAction(form: FormData) {
 
 // ------------------------------------------------------------------ theme
 const themeCookie = (v: string, maxAge = 60 * 60 * 24 * 365) => ({ value: v, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge });
+
+/** Display preferences (no account needed, only two cookies): turn all animations off, compact spacing. */
+export async function setPrefsAction(form: FormData) {
+  const jar = await cookies();
+  jar.set("ts_motion", form.get("motionOff") === "1" ? "off" : "on", themeCookie(form.get("motionOff") === "1" ? "off" : "on"));
+  jar.set("ts_dense", form.get("dense") === "1" ? "1" : "0", themeCookie(form.get("dense") === "1" ? "1" : "0"));
+  const tv = str(form, "tv");
+  jar.set("ts_tv", tv === "on" || tv === "off" ? tv : "auto", themeCookie(tv === "on" || tv === "off" ? tv : "auto"));
+  revalidatePath("/", "layout");
+  redirect(flashUrl("/settings", "ok", "Saved"));
+}
 
 export async function setThemeAction(form: FormData) {
   const theme = str(form, "theme");
@@ -444,6 +571,20 @@ export async function importShopPackAction(form: FormData) {
   redirect(flashUrl("/admin/shop", "ok", ok.slice(0, 700)));
 }
 
+/** Premade shop packs: everything arrives switched OFF (nothing goes on sale until the admin switches it on). */
+export async function importPremadeShopAction(form: FormData) {
+  let ok = "";
+  try {
+    const ctx = requireAdmin(await guard(form));
+    const p = PREMADE_SHOP_PACKS.find((x) => x.id === str(form, "id"));
+    if (!p) throw new AppError("NOT_FOUND", "That premade pack does not exist");
+    const r = await importShopPack(getPrisma(), JSON.stringify(p.pack), actorOf(ctx), false, true);
+    ok = `Added "${p.label}": ${r.categoriesNew} categories and ${r.itemsNew} items, all switched OFF.${r.itemsSkipped.length ? ` ${r.itemsSkipped.length} already there.` : ""} Set your prices, then switch them on under Admin > Shop.`;
+  } catch (e) { return fail("/admin/shop", e); }
+  revalidatePath("/", "layout");
+  redirect(flashUrl("/admin/shop", "ok", ok.slice(0, 700)));
+}
+
 /** Template packs: install a pack (pasted text or an uploaded file), make a template by hand, or delete one of the admins' own. */
 export async function installPackAction(form: FormData) {
   let msg = "";
@@ -454,7 +595,11 @@ export async function installPackAction(form: FormData) {
     if (f instanceof File && f.size > 0) {
       if (f.size > 40_000) throw new AppError("VALIDATION", "That file is too big to be a template pack");
       text = await f.text();
+    } else if (str(form, "url")) {
+      // "other: a direct link to a pack file" (https only, public addresses only, small file)
+      text = (await safeGet(str(form, "url"), 40_000)).toString("utf8");
     }
+    if (!text.trim()) throw new AppError("VALIDATION", "Choose a file, paste the pack text, or give a direct link to a pack file");
     parsePack(text);   // reads it first so a bad pack never changes anything
     const r = await installPack(getPrisma(), text, actorOf(ctx));
     msg = `Installed "${r.template.label}"${r.theme ? ` with the theme "${r.theme.name}"` : ""}. Switch it on below.`;
@@ -584,7 +729,7 @@ export async function saveProductAction(form: FormData) {
     const ctx = requireAdmin(await guard(form));
     await saveProduct(getPrisma(), {
       id: str(form, "id") || undefined, categoryId: str(form, "categoryId"), name: str(form, "name"), description: str(form, "description"),
-      imageUrl: await pictureFrom(form, "imageFile", "imageUrl", ctx), rankName: str(form, "rankName"), eventSlug: str(form, "eventSlug"), price: str(form, "price"), type: str(form, "type") || "ITEM", iconMaterial: str(form, "iconMaterial"),
+      imageUrl: await pictureFrom(form, "imageFile", "imageUrl", ctx), rankName: str(form, "rankName"), eventSlug: str(form, "eventSlug"), cosmeticOnly: form.get("cosmeticOnly") === "on", price: str(form, "price"), type: str(form, "type") || "ITEM", iconMaterial: str(form, "iconMaterial"),
       lore: str(form, "lore"), commands: str(form, "commands"), stockLimit: str(form, "stockLimit"), perPlayerLimit: str(form, "perPlayerLimit"),
       sortOrder: str(form, "sortOrder") || "0", enabled: form.get("enabled") === "on",
     }, actorOf(ctx));
@@ -663,12 +808,13 @@ export async function buyProfileItemAction(form: FormData) {
 
 export async function equipProfileItemAction(form: FormData) {
   let message = "";
+  const dest = form.get("from") === "settings" ? "/settings" : "/profile-shop";
   try {
     const ctx = requireLinked(await guard(form));
     const r = await setEquipped(getPrisma(), { userId: ctx.user.id, itemId: str(form, "itemId"), on: str(form, "on") === "1" });
     message = r.on ? `${r.item.name} is on your profile.` : `${r.item.name} is off your profile.`;
-  } catch (e) { return fail("/profile-shop", e); }
-  redirect(flashUrl("/profile-shop", "ok", message));
+  } catch (e) { return fail(dest, e); }
+  redirect(flashUrl(dest, "ok", message));
 }
 
 export async function saveProfileItemAction(form: FormData) {
@@ -688,6 +834,22 @@ export async function deleteProfileItemAction(form: FormData) {
     await deleteItem(getPrisma(), str(form, "slug"), actorOf(ctx));
   } catch (e) { return back("/admin/profile-shop", { e: safeMessage(e) }); }
   back("/admin/profile-shop", { ok: "Item deleted" });
+}
+
+/** Admin: give a badge or effect to a player, take it away, set exactly which badges a player wears, or add the premade (not for sale) items. */
+export async function adminProfileItemAction(form: FormData) {
+  let ok = "";
+  try {
+    const ctx = requireAdmin(await guard(form));
+    const op = str(form, "op"), db = getPrisma(), actor = actorOf(ctx);
+    if (op === "give") { const r = await giveItem(db, { player: str(form, "player"), slug: str(form, "slug"), equip: form.get("equip") === "on" }, actor); ok = r.already ? `${r.username} already had ${r.itemName}.` : `Gave ${r.itemName} to ${r.username}.`; }
+    else if (op === "remove") { const r = await removeItem(db, { player: str(form, "player"), slug: str(form, "slug") }, actor); ok = `Removed ${r.itemName} from ${r.username}.`; }
+    else if (op === "set") { const r = await setBadges(db, { player: str(form, "player"), slugs: str(form, "slugs").split(/[\s,]+/).filter(Boolean) }, actor); ok = `${r.username} now wears: ${r.shown.join(", ") || "no badges"}.`; }
+    else if (op === "premade") { const r = await installPremadeProfileItems(db, actor); ok = r.added ? `Added ${r.added} premade items, all not for sale.` : "The premade items were already there."; }
+    else throw new AppError("VALIDATION", "Unknown action");
+  } catch (e) { return back("/admin/profile-shop", { e: safeMessage(e) }); }
+  revalidatePath("/", "layout");
+  back("/admin/profile-shop", { ok: ok.slice(0, 400) });
 }
 
 /** A page of the developer docs written by an admin (new or changed). */
@@ -856,6 +1018,9 @@ export async function saveSiteGeneralAction(form: FormData) {
       maintenance: form.get("maintenance") === "1", maintenanceMessage: String(form.get("maintenanceMessage") ?? ""),
       registrationOpen: form.get("registrationOpen") === "1", registrationClosedMessage: String(form.get("registrationClosedMessage") ?? ""),
     }, actorOf(ctx));
+    await saveLinkCodePrefix(getPrisma(), String(form.get("linkCodePrefix") ?? ""), actorOf(ctx));
+    await saveAntiInspect(getPrisma(), form.get("antiInspect") === "1", actorOf(ctx));
+    await saveAdConfig(getPrisma(), { pagesText: String(form.get("adPages") ?? ""), blockAdblock: form.get("blockAdblock") === "1", adHtml: String(form.get("adHtml") ?? ""), adHeight: Number(String(form.get("adHeight") ?? "120")) }, actorOf(ctx));
   } catch (e) { return fail(`${SITE}/general`, e); }
   return siteDone("general", "General settings saved");
 }
@@ -913,4 +1078,131 @@ export async function deleteSitePageAction(form: FormData) {
     await deleteSitePage(getPrisma(), str(form, "id"), actorOf(ctx));
   } catch (e) { return fail(`${SITE}/pages`, e); }
   return siteDone("pages", "Page deleted");
+}
+
+// ---------------------------------------------------------------- two token kinds, owner policy, alerts
+export async function saveDualAction(form: FormData) {
+  try {
+    const ctx = requireAdmin(await guard(form));
+    const db = getPrisma();
+    await saveDualConfig(db, { tokenName: str(form, "tokenName"), perHour: Number(str(form, "perHour") || 3), maxAmount: Number(str(form, "maxAmount") || 100000) }, actorOf(ctx));
+    await setDualEnabled(db, form.get("enabled") === "on", actorOf(ctx));
+  } catch (e) { return fail("/admin/dual", e); }
+  redirect(flashUrl("/admin/dual", "ok", "Saved"));
+}
+
+/** The owner's answer to "may real money buy gameplay advantages?". Can be changed again any time. */
+export async function setP2wPolicyAction(form: FormData) {
+  const to = str(form, "next") === "/admin/dual" ? "/admin/dual" : "/admin";
+  try {
+    const ctx = requireAdmin(await guard(form));
+    await setP2wPolicy(getPrisma(), str(form, "answer") === "allow", actorOf(ctx));
+  } catch (e) { return fail(to, e); }
+  redirect(flashUrl(to, "ok", "Saved"));
+}
+
+export async function saveAlertsAction(form: FormData) {
+  try {
+    const ctx = requireAdmin(await guard(form));
+    const routes: Partial<Record<Topic, Route>> = {};
+    for (const t of Object.keys(TOPICS) as Topic[]) {
+      const mode = str(form, `mode_${t}`) as Mode;
+      routes[t] = { mode: MODES.includes(mode) ? mode : "off", webhook: str(form, `webhook_${t}`), channelId: str(form, `channel_${t}`), customUrl: str(form, `custom_${t}`), customSecret: str(form, `secret_${t}`) };
+    }
+    await saveRoutes(getPrisma(), routes, form.get("clearToken") === "on" ? "-" : str(form, "botToken"), actorOf(ctx));
+  } catch (e) { return fail("/admin/dual", e); }
+  redirect(flashUrl("/admin/dual", "ok", "Alert settings saved"));
+}
+
+export async function testAlertAction(form: FormData) {
+  try {
+    const ctx = requireAdmin(await guard(form));
+    const t = str(form, "topic") as Topic;
+    if (!(t in TOPICS)) throw new AppError("VALIDATION", "Unknown alert");
+    const sent = await notify(getPrisma(), t, { title: `Test: ${TOPICS[t]}`, fields: { From: ctx.user.displayName.slice(0, 40) } });
+    if (!sent) throw new AppError("INVALID_STATE", "That alert is switched off. Pick a way and save first.");
+  } catch (e) { return fail("/admin/dual", e); }
+  redirect(flashUrl("/admin/dual", "ok", "Test message sent"));
+}
+
+export async function requestP2wAction(form: FormData) {
+  try {
+    const ctx = requireLinked(await guard(form));
+    const db = getPrisma();
+    const account = await db.minecraftAccount.findUnique({ where: { userId: ctx.user.id } });
+    if (!account) throw new AppError("ACCOUNT_NOT_LINKED", "Link your Minecraft account first");
+    await requestP2wTokens(db, { userId: ctx.user.id, mcAccountId: account.id, username: account.username, amount: Number(str(form, "amount")), note: str(form, "note"), slug: str(form, "slug") || "p2w" });
+  } catch (e) { return fail("/events", e); }
+  redirect(flashUrl("/events", "ok", "Request sent! The staff will check it and give you the tokens."));
+}
+
+// ---------------------------------------------------------------- languages, messages, built-in admin
+/** Visitor picks a language (cookie only, no account needed). */
+export async function setLangAction(form: FormData) {
+  const code = str(form, "lang");
+  const l = await getLangs(getPrisma());
+  const back = (str(form, "from") || "/").startsWith("/") && !str(form, "from").startsWith("//") ? str(form, "from") || "/" : "/";
+  if (l.packs[code]?.enabled) (await cookies()).set(LANG_COOKIE, code, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax", httpOnly: true });
+  redirect(back);
+}
+
+export async function createLanguageAction(form: FormData) {
+  let code = "";
+  try {
+    const ctx = requireAdmin(await guard(form));
+    code = str(form, "code").toLowerCase();
+    await createLanguage(getPrisma(), { code, name: str(form, "name"), copyFrom: str(form, "copyFrom") || undefined }, actorOf(ctx));
+  } catch (e) { return fail("/admin/languages", e); }
+  redirect(flashUrl(`/admin/languages/${code}`, "ok", "Language added. Translate the texts below."));
+}
+
+export async function importLanguageAction(form: FormData) {
+  let code = "";
+  try {
+    const ctx = requireAdmin(await guard(form));
+    const file = form.get("file");
+    const text = file instanceof File && file.size > 0 ? await file.text() : str(form, "json");
+    const r = await importLanguage(getPrisma(), text, actorOf(ctx));
+    code = r.code;
+  } catch (e) { return fail("/admin/languages", e); }
+  redirect(flashUrl(`/admin/languages/${code}`, "ok", "Language file imported"));
+}
+
+export async function languageDefaultsAction(form: FormData) {
+  try {
+    const ctx = requireAdmin(await guard(form));
+    await setDefaults(getPrisma(), { web: str(form, "web"), game: str(form, "game") }, actorOf(ctx));
+  } catch (e) { return fail("/admin/languages", e); }
+  redirect(flashUrl("/admin/languages", "ok", "Saved"));
+}
+
+export async function languageStringsAction(form: FormData) {
+  const code = str(form, "code"), ns = (str(form, "ns") === "game" ? "game" : "web") as Ns;
+  const back = `/admin/languages/${encodeURIComponent(code)}?ns=${ns}`;
+  try {
+    const ctx = requireAdmin(await guard(form));
+    const strings: Record<string, string> = {};
+    for (const [k, v] of form.entries()) if (k.startsWith("s_") && typeof v === "string") strings[k.slice(2)] = v;
+    const n = await setStrings(getPrisma(), code, ns, strings, actorOf(ctx));
+    redirect(flashUrl(back, "ok", `Saved (${n} translated texts)`));
+  } catch (e) { return fail(back, e); }
+}
+
+export async function languageSettingsAction(form: FormData) {
+  const code = str(form, "code");
+  try {
+    const ctx = requireAdmin(await guard(form));
+    const op = str(form, "op");
+    if (op === "delete") { await deleteLanguage(getPrisma(), code, actorOf(ctx)); }
+    else await updateLanguage(getPrisma(), code, { name: str(form, "name") || undefined, enabled: form.get("enabled") === "on" }, actorOf(ctx));
+  } catch (e) { return fail(`/admin/languages/${encodeURIComponent(code)}`, e); }
+  redirect(flashUrl(str(form, "op") === "delete" ? "/admin/languages" : `/admin/languages/${encodeURIComponent(code)}`, "ok", "Saved"));
+}
+
+export async function removeBuiltinAdminAction(form: FormData) {
+  try {
+    const ctx = requireAdmin(await guard(form));
+    await removeBuiltinAdmin(getPrisma(), actorOf(ctx));
+  } catch (e) { return fail("/admin", e); }
+  redirect(flashUrl("/admin", "ok", "The built-in admin was removed"));
 }

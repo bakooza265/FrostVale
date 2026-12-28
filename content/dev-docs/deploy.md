@@ -29,7 +29,7 @@ If you add a custom domain later, update `SITE_URL` and redeploy.
 Restart the server. In the website's Admin page, "Connected servers" shows it after the first contact.
 
 ## 4. First admin
-Register on the site, link with `/rconfirmt <code>` in-game, then on your PC in `web/`:
+Register on the site, link with `/confirmt <code>` in-game, then on your PC in `web/`:
 
        npm run admin:promote -- YourMinecraftName
 

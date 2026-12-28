@@ -7,6 +7,8 @@ const secure = () => process.env.NODE_ENV === "production";
 export const SESSION_COOKIE = () => (secure() ? "__Host-ts_session" : "ts_session");
 export const CSRF_COOKIE = () => (secure() ? "__Host-ts_csrf" : "ts_csrf");
 export const FLASH_COOKIE = "ts_flash";
+/** Random value for one "Link ..." click ("<provider>:<random>"); the way back from the provider must carry the same value. */
+export const OAUTH_STATE_COOKIE = () => (secure() ? "__Host-ts_dstate" : "ts_dstate");
 
 export async function currentAuth(): Promise<AuthContext | null> {
   const jar = await cookies();

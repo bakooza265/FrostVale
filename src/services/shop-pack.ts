@@ -118,7 +118,7 @@ type Actor = { actorUserId?: string | null; actorLabel?: string | null };
  * in that category is skipped, so importing the same file twice changes nothing. Items with commands arrive switched off.
  * dryRun = check and count only, nothing is written.
  */
-export async function importShopPack(db: Db, text: string, actor: Actor, dryRun = false): Promise<ImportReport> {
+export async function importShopPack(db: Db, text: string, actor: Actor, dryRun = false, allOff = false): Promise<ImportReport> {
   const pack = parseShopPack(text);
   const report: ImportReport = { categoriesNew: 0, itemsNew: 0, itemsSkipped: [], needReview: [], dryRun };
   const existing = await db.category.findMany({ include: { products: { where: { deletedAt: null }, select: { name: true } } } });
@@ -128,7 +128,7 @@ export async function importShopPack(db: Db, text: string, actor: Actor, dryRun 
     let categoryId = found?.id ?? "";
     if (!found) {
       report.categoriesNew++;
-      if (!dryRun) categoryId = await saveCategory(db, { name: c.name, description: c.description, iconMaterial: c.iconMaterial, sortOrder: c.sortOrder, enabled: c.enabled }, actor);
+      if (!dryRun) categoryId = await saveCategory(db, { name: c.name, description: c.description, iconMaterial: c.iconMaterial, sortOrder: c.sortOrder, enabled: allOff ? false : c.enabled }, actor);
     }
     const have = new Set((found?.products ?? []).map((p) => p.name.toLowerCase()));
     for (const it of c.items) {
@@ -141,7 +141,7 @@ export async function importShopPack(db: Db, text: string, actor: Actor, dryRun 
         await saveProduct(db, {
           categoryId, name: it.name, description: it.description, price: it.price, type: it.type, iconMaterial: it.iconMaterial, lore: it.lore.join("\n"),
           commands: it.commands.join("\n"), stockLimit: it.stockLimit, perPlayerLimit: it.perPlayerLimit, sortOrder: it.sortOrder,
-          enabled: risky ? false : it.enabled, rankName: it.rankName ?? undefined, eventSlug: it.eventSlug ?? undefined,
+          enabled: risky || allOff ? false : it.enabled, rankName: it.rankName ?? undefined, eventSlug: it.eventSlug ?? undefined,
         }, actor);
         report.itemsNew++;
       } catch (e) { report.itemsSkipped.push(`${c.name} > ${it.name}: ${e instanceof AppError ? e.message : "could not be saved"}`); }

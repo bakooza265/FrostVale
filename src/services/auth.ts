@@ -5,7 +5,7 @@ import { AppError } from "../lib/errors.ts";
 import { consume } from "../lib/rate-limit.ts";
 import { dummyHash, hashPassword, verifyPassword } from "../lib/password.ts";
 import { newPasswordSchema, parse, registerSchema } from "../lib/validation.ts";
-import { generateLinkCode, hashLinkCode, LINK_CODE_TTL_MS, normalizeLinkCode } from "./link-codes.ts";
+import { generateLinkCode, getLinkCodePrefix, hashLinkCode, LINK_CODE_TTL_MS, normalizeLinkCode } from "./link-codes.ts";
 import { createSession, revokeAllSessions, type CreatedSession } from "./sessions.ts";
 import type { LinkPurpose, User } from "../generated/prisma/client.ts";
 
@@ -26,9 +26,10 @@ interface Ctx { ip?: string | null; userAgent?: string | null; now?: Date }
 /** Replaces any unconsumed code of this purpose for the user with a fresh one. Returns the plaintext once. */
 async function issueCode(tx: Tx, userId: string, purpose: LinkPurpose, now: Date): Promise<{ code: string; expiresAt: Date }> {
   await tx.linkCode.deleteMany({ where: { userId, purpose } });
-  const code = generateLinkCode();
+  const prefix = await getLinkCodePrefix(tx);
+  const code = generateLinkCode(prefix);
   const expiresAt = new Date(now.getTime() + LINK_CODE_TTL_MS);
-  await tx.linkCode.create({ data: { userId, purpose, codeHash: hashLinkCode(code), expiresAt, createdAt: now } });
+  await tx.linkCode.create({ data: { userId, purpose, codeHash: hashLinkCode(code, prefix), expiresAt, createdAt: now } });
   return { code, expiresAt };
 }
 
@@ -36,7 +37,7 @@ async function issueCode(tx: Tx, userId: string, purpose: LinkPurpose, now: Date
 
 export interface RegisterResult {
   user: SafeUser;
-  /** Shown to the player once. They type `/rconfirmt <code>` in-game to prove they own the username. */
+  /** Shown to the player once. They type `/confirmt <code>` in-game to prove they own the username. */
   linkCode: string;
   linkCodeExpiresAt: Date;
   session: CreatedSession;
@@ -173,7 +174,7 @@ export async function changePassword(
 //
 // No email exists, so ownership is proven in-game:
 //  1. The browser asks for a reset and is shown a code.
-//  2. Only the real player can type `/rconfirmt <code>` as the account's own Minecraft UUID.
+//  2. Only the real player can type `/confirmt <code>` as the account's own Minecraft UUID.
 //  3. Once confirmed, the browser (the only party that knows the code) sets a new password.
 // Requesting a reset for someone else's username gets an attacker a code they can never confirm.
 
@@ -196,15 +197,16 @@ export async function requestPasswordReset(
     });
   }
   // Same response shape for unknown / unlinked names: nothing reveals whether the account exists.
-  return { resetCode: generateLinkCode(), expiresAt: new Date(now.getTime() + LINK_CODE_TTL_MS) };
+  return { resetCode: generateLinkCode(await getLinkCodePrefix(db)), expiresAt: new Date(now.getTime() + LINK_CODE_TTL_MS) };
 }
 
 export type ResetStatus = "WAITING_FOR_GAME" | "CONFIRMED" | "INVALID";
 
-/** The browser polls this while the player runs /rconfirmt in-game. */
+/** The browser polls this while the player runs /confirmt in-game. */
 export async function getResetStatus(db: Db, rawCode: string, now: Date = new Date()): Promise<ResetStatus> {
   let hash: string;
-  try { hash = hashLinkCode(rawCode); } catch { return "INVALID"; }
+  const prefix = await getLinkCodePrefix(db);
+  try { hash = hashLinkCode(rawCode, prefix); } catch { return "INVALID"; }
   const row = await db.linkCode.findUnique({ where: { codeHash: hash } });
   if (!row || row.purpose !== "RESET" || row.expiresAt <= now) return "INVALID";
   return row.consumedAt ? "CONFIRMED" : "WAITING_FOR_GAME";
@@ -220,7 +222,8 @@ export async function completePasswordReset(
   await consume(db, `resetdone:ip:${ctx.ip ?? "unknown"}`, 10, 3600, now);
   const invalid = new AppError("VALIDATION", "This reset code is invalid, expired or not confirmed in-game yet");
   let hash: string;
-  try { hash = hashLinkCode(normalizeLinkCode(input.code)); } catch { throw invalid; }
+  const prefix = await getLinkCodePrefix(db);
+  try { hash = hashLinkCode(normalizeLinkCode(input.code, prefix), prefix); } catch { throw invalid; }
   const passwordHash = await hashPassword(next.password);
 
   await db.$transaction(async (tx) => {

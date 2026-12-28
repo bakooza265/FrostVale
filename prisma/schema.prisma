@@ -101,7 +101,7 @@ enum RewardStatus {
 
 model User {
   id                     String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  displayName            String      @map("display_name") @db.VarChar(32)
+  displayName            String      @map("display_name") @db.VarChar(400)
   minecraftUsername      String      @map("minecraft_username") @db.VarChar(16)
   minecraftUsernameLower String      @unique @map("minecraft_username_lower") @db.VarChar(16)
   accountType            AccountType @map("account_type")
@@ -113,6 +113,10 @@ model User {
   failedLoginCount       Int         @default(0) @map("failed_login_count")
   lockedUntil            DateTime?   @map("locked_until") @db.Timestamptz(3)
   lastLoginAt            DateTime?   @map("last_login_at") @db.Timestamptz(3)
+  // Made by an admin with player name "*": whoever logs in first is asked for the Minecraft name (then the normal /confirmt link).
+  namePending            Boolean     @default(false) @map("name_pending")
+  // An admin allowed colour codes / MiniMessage in this person's display name (nobody else may use them).
+  colorNameOk            Boolean     @default(false) @map("color_name_ok")
   createdAt              DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt              DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -124,6 +128,7 @@ model User {
   auditLogs        AdminAuditLog[]
   webRanks         UserWebRank[]
   profileItems     UserProfileItem[]
+  linkedAccounts   LinkedAccount[]
 
   @@map("users")
 }
@@ -182,7 +187,7 @@ model Session {
   @@map("sessions")
 }
 
-// One-time codes typed in-game as `/rconfirmt <code>`: account linking and password reset.
+// One-time codes typed in-game as `/confirmt <code>`: account linking and password reset.
 model LinkCode {
   id         String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId     String      @map("user_id") @db.Uuid
@@ -260,8 +265,8 @@ model PlaytimeRecord {
 model Category {
   id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   slug         String   @unique @db.VarChar(64)
-  name         String   @db.VarChar(64)
-  description  String?  @db.VarChar(255)
+  name         String   @db.VarChar(512)
+  description  String?  @db.VarChar(2000)
   iconMaterial String   @default("CHEST") @map("icon_material") @db.VarChar(64)
   sortOrder    Int      @default(0) @map("sort_order")
   enabled      Boolean  @default(true)
@@ -277,8 +282,8 @@ model Product {
   id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   categoryId     String      @map("category_id") @db.Uuid
   slug           String      @unique @db.VarChar(64)
-  name           String      @db.VarChar(64)
-  description    String      @default("") @db.VarChar(2000)
+  name           String      @db.VarChar(512)
+  description    String      @default("") @db.VarChar(16000)
   imageUrl       String?     @map("image_url") @db.VarChar(512)
   price          Int
   type           ProductType
@@ -294,6 +299,8 @@ model Product {
   perPlayerLimit Int?        @map("per_player_limit")
   // When set, buying this also gives the player this rank (its grant commands run on delivery).
   rankName       String?     @map("rank_name") @db.VarChar(32)
+  // Admin says: this item gives no gameplay advantage (cosmetic / perk). Needed to sell it for pay-to-win tokens while pay-to-win is not allowed.
+  cosmeticOnly   Boolean     @default(false) @map("cosmetic_only")
   // When set, this is an event item: priced in that event's tokens and only on sale while the event runs.
   eventId        String?     @map("event_id") @db.Uuid
   sortOrder      Int         @default(0) @map("sort_order")
@@ -316,7 +323,7 @@ model Purchase {
   userId         String?        @map("user_id") @db.Uuid
   productId      String?        @map("product_id") @db.Uuid
   // Snapshot at purchase time: later edits to the product never change what was bought.
-  productName    String         @map("product_name") @db.VarChar(64)
+  productName    String         @map("product_name") @db.VarChar(512)
   unitPrice      Int            @map("unit_price")
   source         PurchaseSource
   status         PurchaseStatus @default(PENDING_DELIVERY)
@@ -467,7 +474,7 @@ model Rank {
   // Short lowercase id used in commands, e.g. "vip".
   name           String   @unique @db.VarChar(32)
   // What players see. MiniMessage allowed (colors, bold, gradients), e.g. "<gradient:#ffaa00:#ff5500>VIP</gradient>".
-  displayName    String   @map("display_name") @db.VarChar(120)
+  displayName    String   @map("display_name") @db.VarChar(1000)
   // Higher = shown first when a player has several ranks.
   priority       Int      @default(0)
   // true = the colours move (website: slow colour cycle; in game: the %novavault_rank_colored% placeholder changes every moment).
@@ -650,7 +657,7 @@ model Post {
 
 model Announcement {
   id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  text      String    @db.VarChar(300)
+  text      String    @db.VarChar(2400)
   style     String    @db.VarChar(5)
   active    Boolean   @default(true)
   startsAt  DateTime? @map("starts_at") @db.Timestamptz(3)
@@ -730,7 +737,7 @@ model WebRank {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name      String   @unique @db.VarChar(32)
   // What the badge says. MiniMessage allowed, like the other ranks.
-  display   String   @db.VarChar(120)
+  display   String   @db.VarChar(1000)
   // Higher = shown first.
   priority  Int      @default(0)
   // true = people with this badge count as staff (moving profile pictures).
@@ -754,6 +761,22 @@ model UserWebRank {
 
   @@id([userId, webRankId])
   @@map("user_web_ranks")
+}
+
+/// A Discord / Google / custom account a user linked to their website account (Settings > Link ...). One external account = one website account.
+model LinkedAccount {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  provider   String   @db.VarChar(16)
+  externalId String   @map("external_id") @db.VarChar(64)
+  name       String   @db.VarChar(64)
+  linkedAt   DateTime @default(now()) @map("linked_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, externalId])
+  @@unique([userId, provider])
+  @@map("linked_accounts")
 }
 
 /// A page of the developer docs written by an admin (Admin > Docs access).

@@ -32,7 +32,7 @@ The plugin keeps work for retry on network errors, 401, 429 and 5xx, and drops i
 | `balance` | mcUuid **or** username | balance and playtime |
 | `top` | limit (1-50) | leaderboard |
 | `history` | mcUuid, limit | last transactions |
-| `confirm` | mcUuid, username, onlineMode, code | `/rconfirmt`: link or reset confirmation |
+| `confirm` | mcUuid, username, onlineMode, code | `/confirmt`: link or reset confirmation |
 | `shop` | {} | catalog (never contains commands) |
 | `purchase` | mcUuid, productId, idempotencyKey | buy; price is read from the database, never from the request |
 | `rewards/claim` | onlineUuids, limit | lease rewards for players who are online |

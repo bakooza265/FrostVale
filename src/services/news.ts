@@ -1,3 +1,4 @@
+import { checkRich } from "../lib/rich-limit.ts";
 import type { Db } from "../lib/db.ts";
 import { AppError } from "../lib/errors.ts";
 import { writeAudit } from "../lib/audit.ts";
@@ -17,7 +18,7 @@ function checkPost(i: PostInput) {
   const title = one(i.title).replace(/\s+/g, " ");
   if (title.length < 1 || title.length > 120) throw new AppError("VALIDATION", "The title must be 1 to 120 characters");
   const body = i.body.replace(/\r\n/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim();
-  if (body.length < 1 || body.length > 8000) throw new AppError("VALIDATION", "The text must be 1 to 8000 characters");
+  checkRich(body, "The text", { max: 8000, min: 1 });
   return { kind, title, body, pinned: i.pinned, published: i.published };
 }
 
@@ -67,7 +68,7 @@ export function parseWhen(raw: string | undefined, label: string): Date | null {
 
 export async function saveAnnouncement(db: Db, input: AnnouncementInput, actor: Actor) {
   const text = one(input.text).replace(/\s+/g, " ");
-  if (text.length < 1 || text.length > 300) throw new AppError("VALIDATION", "The announcement must be 1 to 300 characters");
+  checkRich(text, "The announcement", { max: 300, min: 1 });
   const style = input.style.toUpperCase() as Style;
   if (!STYLES.includes(style)) throw new AppError("VALIDATION", "Pick a colour: Info, Warning or Good news");
   const startsAt = parseWhen(input.startsAt, "Start"), endsAt = parseWhen(input.endsAt, "End");

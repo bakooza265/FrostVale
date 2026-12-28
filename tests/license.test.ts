@@ -93,3 +93,64 @@ describe("license", () => {
     expect(await refreshLicense(t.prisma, { env, fetchImpl: server("down").fetchImpl })).toBe("unreachable");
   });
 });
+
+describe("update keys", () => {
+  /** A pretend license server that also knows /v1/update: the cap starts at `cap` and a good code raises it to `raiseTo`. */
+  function capped(cap: string, raiseTo: string, goodCode = "UPD-AAAA-BBBB-CCCC-DDDD") {
+    let max = cap, used = false;
+    const calls: string[] = [];
+    const fetchImpl = async (url: string, init?: RequestInit) => {
+      const req = JSON.parse(String(init?.body));
+      calls.push(url.replace("http://lic.test", ""));
+      if (url.endsWith("/v1/update")) {
+        if (req.code !== goodCode) return new Response(JSON.stringify({ ok: false, reason: "bad_update_key" }), { status: 403 });
+        if (used) return new Response(JSON.stringify({ ok: false, reason: "update_key_used" }), { status: 403 });
+        used = true; max = raiseTo; return new Response(JSON.stringify({ ok: true, maxVersion: max }), { status: 200 });
+      }
+      const payload = JSON.stringify({ product: "novavault", licensee: "Cool Server", instance: req.instance, nonce: req.nonce, expires: null, maxVersion: max, issuedAt: new Date().toISOString(), validUntil: new Date(Date.now() + 72 * H).toISOString() });
+      return new Response(JSON.stringify({ ok: true, payload, sig: crypto.sign(null, Buffer.from(payload), kp.privateKey).toString("base64") }), { status: 200 });
+    };
+    return { fetchImpl, calls };
+  }
+
+  it("the version constant matches package.json", async () => {
+    const { WEB_VERSION } = await import("../src/lib/version.ts");
+    const pkg = JSON.parse((await import("node:fs")).readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+    expect(WEB_VERSION).toBe(pkg.version);
+  });
+  it("compares versions and maps plugin versions to website versions", async () => {
+    const { cmpVersion, pluginAsWebVersion } = await import("../src/lib/version.ts");
+    expect(cmpVersion("3.1.0", "3.2.0")).toBe(-1);
+    expect(cmpVersion("3.100.0", "3.43.0")).toBe(1);
+    expect(cmpVersion("3.2.0", "3.2.0")).toBe(0);
+    expect(pluginAsWebVersion("6.7.3")).toBe("5.7.3");
+    expect(pluginAsWebVersion("6.47.0-SNAPSHOT")).toBeNull();
+  });
+  it("a license that allows this version (or every version) stays licensed", async () => {
+    const { WEB_VERSION } = await import("../src/lib/version.ts");
+    await activateLicenseKey(t.prisma, KEY, { env, fetchImpl: capped(WEB_VERSION, "9.0.0").fetchImpl });
+    expect(await getLicenseStatus(t.prisma, { env, now: new Date() })).toMatchObject({ licensed: true, maxVersion: WEB_VERSION });
+    resetLicenseCache();
+    await activateLicenseKey(t.prisma, KEY, { env, fetchImpl: server().fetchImpl });
+    expect(await getLicenseStatus(t.prisma, { env, now: new Date() })).toMatchObject({ licensed: true, maxVersion: null });
+  });
+  it("a website newer than the license allows is switched off until the update key is used", async () => {
+    const s = capped("5.1.0", "99.0.0");
+    expect(await activateLicenseKey(t.prisma, KEY, { env, fetchImpl: s.fetchImpl })).toBeNull();   // the key itself is fine...
+    const st = await getLicenseStatus(t.prisma, { env, now: new Date() });
+    expect(st).toMatchObject({ licensed: false, reason: "update_key_needed", maxVersion: "5.1.0", licensee: "Cool Server" });
+    const { applyUpdateKey } = await import("../src/services/license.ts");
+    expect(await applyUpdateKey(t.prisma, "UPD-ZZZZ-ZZZZ-ZZZZ-ZZZZ", { env, fetchImpl: s.fetchImpl })).toBe("bad_update_key");
+    expect(await applyUpdateKey(t.prisma, "not a key", { env, fetchImpl: s.fetchImpl })).toBe("bad_update_key");
+    expect((await getLicenseStatus(t.prisma, { env, now: new Date() })).licensed).toBe(false);
+    expect(await applyUpdateKey(t.prisma, "upd-aaaa-bbbb-cccc-dddd", { env, fetchImpl: s.fetchImpl })).toBeNull();
+    expect(await getLicenseStatus(t.prisma, { env, now: new Date() })).toMatchObject({ licensed: true, maxVersion: "99.0.0" });
+    expect(await applyUpdateKey(t.prisma, "UPD-AAAA-BBBB-CCCC-DDDD", { env, fetchImpl: s.fetchImpl })).toBe("update_key_used");
+  });
+  it("an unreachable license server is not a verdict on the update key", async () => {
+    await setSetting(t.prisma, K.key, KEY);
+    const { applyUpdateKey } = await import("../src/services/license.ts");
+    expect(await applyUpdateKey(t.prisma, "UPD-AAAA-BBBB-CCCC-DDDD", { env, fetchImpl: server("down").fetchImpl })).toBe("unreachable");
+    expect(await applyUpdateKey(t.prisma, "UPD-AAAA-BBBB-CCCC-DDDD", { env, fetchImpl: server("busy").fetchImpl })).toBe("unreachable");
+  });
+});

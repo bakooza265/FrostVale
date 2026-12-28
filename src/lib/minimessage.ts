@@ -137,3 +137,12 @@ export function parseMiniMessage(input: string): Segment[] {
 
 /** Plain text without any tags (for page titles, alt text, comparisons). */
 export const stripMiniMessage = (s: string): string => parseMiniMessage(s).map((x) => x.text).join("");
+
+/** The same text with every colour tag and &-code removed (for error messages and logs). */
+export function toPlain(input: string): string { return parseMiniMessage(input).map((x) => x.text).join(""); }
+
+/** How many characters a reader sees: colour tags, hex codes and &-codes do not count. */
+export const visibleLength = (input: string): number => [...toPlain(input)].length;
+
+/** The most raw characters we store for a text whose reader-visible limit is `visibleMax` (room for the colour tags). */
+export const storedMax = (visibleMax: number): number => Math.min(visibleMax * 8, 16000);

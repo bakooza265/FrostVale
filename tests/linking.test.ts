@@ -6,7 +6,7 @@ import {
   completePasswordReset, getResetStatus, login, registerUser, requestPasswordReset,
 } from "../src/services/auth.ts";
 import { confirmInGame } from "../src/services/linking.ts";
-import { generateLinkCode, hashLinkCode, LINK_CODE_TTL_MS, normalizeLinkCode } from "../src/services/link-codes.ts";
+import { generateLinkCode, getLinkCodePrefix, hashLinkCode, LINK_CODE_TTL_MS, normalizeLinkCode, saveLinkCodePrefix, validateLinkCodePrefix } from "../src/services/link-codes.ts";
 import { changeTokens, getBalance } from "../src/services/tokens.ts";
 import { ensureMinecraftAccount } from "../src/services/accounts.ts";
 import { validateSession } from "../src/services/sessions.ts";
@@ -23,7 +23,7 @@ const register = (o: Record<string, unknown> = {}) => {
 
 describe("link codes", () => {
   it("are random, well formed and tolerant of how people type them", () => {
-    const codes = new Set(Array.from({ length: 200 }, generateLinkCode));
+    const codes = new Set(Array.from({ length: 200 }, () => generateLinkCode()));
     expect(codes.size).toBe(200);
     const c = generateLinkCode();
     expect(c.startsWith("ABXMCTSP-")).toBe(true);
@@ -39,7 +39,39 @@ describe("link codes", () => {
   });
 });
 
-describe("account linking via /rconfirmt", () => {
+describe("changeable code start", () => {
+  it("validates, defaults and normalises with a custom prefix (the old default still works)", () => {
+    expect(validateLinkCodePrefix(" nova ")).toBe("NOVA");
+    expect(validateLinkCodePrefix("")).toBe("ABXMCTSP");
+    for (const bad of ["a", "has space", "dash-ed", "x".repeat(13), "ünï"]) expect(() => validateLinkCodePrefix(bad)).toThrow();
+    const c = generateLinkCode("NOVA");
+    expect(c.startsWith("NOVA-")).toBe(true);
+    expect(normalizeLinkCode(c.toLowerCase().replace(/-/g, " "), "NOVA")).toBe(c);
+    const old = generateLinkCode();
+    expect(normalizeLinkCode(old, "NOVA")).toBe(old);
+    expect(() => normalizeLinkCode(c)).toThrow();   // without knowing the prefix, a NOVA code is not valid
+  });
+
+  it("registers, links and resets with a custom prefix", async () => {
+    await saveLinkCodePrefix(t.prisma, "abxmc", {});
+    try {
+      expect(await getLinkCodePrefix(t.prisma)).toBe("ABXMC");
+      const mcUuid = randomUUID();
+      const reg = await register();
+      expect(reg.linkCode.startsWith("ABXMC-")).toBe(true);
+      const out = await confirmInGame(t.prisma, { mcUuid, username: reg.username, onlineMode: false, code: reg.linkCode.toLowerCase() });
+      expect(out).toMatchObject({ kind: "LINKED" });
+      const r = await requestPasswordReset(t.prisma, { username: reg.username }, { ip: ip() });
+      expect(r.resetCode.startsWith("ABXMC-")).toBe(true);
+      expect(await getResetStatus(t.prisma, r.resetCode)).toBe("WAITING_FOR_GAME");
+    } finally {
+      await saveLinkCodePrefix(t.prisma, "", {});
+    }
+    expect(await getLinkCodePrefix(t.prisma)).toBe("ABXMCTSP");
+  });
+});
+
+describe("account linking via /confirmt", () => {
   it("links the account, activates the user and keeps tokens earned before registering", async () => {
     const mcUuid = randomUUID();
     const name = uname();
@@ -150,7 +182,7 @@ describe("account linking via /rconfirmt", () => {
   });
 });
 
-describe("password reset via /rconfirmt", () => {
+describe("password reset via /confirmt", () => {
   const NEW = "my shiny new passphrase";
 
   it("requires confirmation in-game by the account's own Minecraft UUID", async () => {

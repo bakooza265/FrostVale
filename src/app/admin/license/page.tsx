@@ -2,8 +2,9 @@ import { notFound, redirect } from "next/navigation";
 import { getPrisma } from "../../../lib/db.ts";
 import { csrfToken, currentAuth } from "../../../web/session.ts";
 import { K, getLicenseStatus, reasonText, licenseRequired } from "../../../services/license.ts";
+import { WEB_VERSION } from "../../../lib/version.ts";
 import { getSetting } from "../../../services/settings.ts";
-import { saveLicenseAction } from "../../actions.ts";
+import { saveLicenseAction, updateKeyAction } from "../../actions.ts";
 import { AdminNav } from "../AdminNav.tsx";
 import { Notice } from "../../Notice.tsx";
 
@@ -30,6 +31,7 @@ export default async function AdminLicense({ searchParams }: { searchParams: Pro
           <>
             <p>Licensed to: <b>{st.licensee}</b></p>
             <p>Expires: {st.expires ? st.expires.slice(0, 10) : "never"}</p>
+            <p>Versions: {st.maxVersion ? `up to ${st.maxVersion} (this website is ${WEB_VERSION})` : "every version"}</p>
             <p className="text-zinc-400">Last confirmed {checkedAt ? checkedAt.slice(0, 16).replace("T", " ") + " UTC" : "just now"}. The site re-checks about twice a day; if the license server is down it keeps working for up to 3 days.</p>
           </>
         ) : <p className="text-red-300">{reasonText(st.reason)}</p>}
@@ -41,6 +43,13 @@ export default async function AdminLicense({ searchParams }: { searchParams: Pro
           <input id="key" name="key" className="input font-mono" placeholder="TSL-XXXX-XXXX-XXXX-XXXX" maxLength={40} autoComplete="off" />
           <p className="mt-1 text-xs text-zinc-500">Leave it empty and press the button to check the saved key again. You can also set the key as NOVAVAULT_LICENSE_KEY in the website&apos;s environment settings.</p></div>
         <button className="btn">Save and check</button>
+      </form>
+      <form action={updateKeyAction} className="card space-y-3">
+        <input type="hidden" name="_csrf" value={csrf} />
+        <div><label className="label" htmlFor="code">Update key</label>
+          <input id="code" name="code" className="input font-mono" placeholder="UPD-XXXX-XXXX-XXXX-XXXX" maxLength={40} autoComplete="off" />
+          <p className="mt-1 text-xs text-zinc-500">Newer versions of NovaVault need an update key from the seller. It works once. This website is version {WEB_VERSION}. You can also use /tokens admin license update &lt;key&gt; in game.</p></div>
+        <button className="btn">Use update key</button>
       </form>
     </div>
   );

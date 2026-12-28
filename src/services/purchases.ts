@@ -1,3 +1,4 @@
+import { isP2wSlug, getDual, p2wItemOk } from "./dual-tokens.ts";
 import type { Db, Tx } from "../lib/db.ts";
 import { grantCommandsOf } from "./ranks.ts";
 import { getRankHooks } from "./rank-hooks.ts";
@@ -93,6 +94,11 @@ export async function createPurchase(db: Db, req: PurchaseRequest): Promise<Purc
       if (product.eventId) {
         const ev = await tx.shopEvent.findUnique({ where: { id: product.eventId } });
         if (!ev || !isEventActive(ev)) throw new AppError("PRODUCT_UNAVAILABLE", "This event item is not on sale right now");
+        if (isP2wSlug(ev.slug)) {
+          const cos = await tx.product.findUniqueOrThrow({ where: { id: product.id }, select: { cosmeticOnly: true } });
+          const dd = await getDual(tx);
+          if (!dd.enabled || !p2wItemOk(dd, cos.cosmeticOnly)) throw new AppError("PRODUCT_UNAVAILABLE", "This item is not on sale right now");
+        }
       }
 
       const purchase = await tx.purchase.create({

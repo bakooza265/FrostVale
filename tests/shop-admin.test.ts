@@ -142,3 +142,17 @@ describe("shop closed switch", () => {
     expect(first.replayed).toBe(false);
   });
 });
+
+describe("closed message with colours", () => {
+  it("keeps MiniMessage and hex in the saved message, but errors are plain text", async () => {
+    const { setShopStatus, getShopStatus, assertShopOpen } = await import("../src/services/shop-status.ts");
+    const msg = "<gradient:#ff8800:#ffdd00>Back soon!</gradient> &#ff5555at 6pm &lthis";
+    await setShopStatus(t.prisma, { closed: true, message: msg }, actor);
+    expect((await getShopStatus(t.prisma)).message).toBe(msg);
+    await expect(assertShopOpen(t.prisma)).rejects.toMatchObject({ code: "SHOP_CLOSED", message: expect.not.stringMatching(/<gradient|&#ff5555/) });
+    await expect(setShopStatus(t.prisma, { closed: true, message: "<red>" + "x".repeat(401) }, actor)).rejects.toThrow(/at most 400/);
+    const full = "<gradient:#ff0000:#0000ff>" + "x".repeat(400) + "</gradient>";   // 400 visible characters, the tags do not count
+    expect((await setShopStatus(t.prisma, { closed: true, message: full }, actor)).message).toBe(full);
+    await setShopStatus(t.prisma, { closed: false, message: "" }, actor);
+  });
+});

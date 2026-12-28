@@ -112,7 +112,7 @@ export async function loadProfileExtras(db: Db, p: { userId: string; accountId: 
 }
 
 export interface PublicProfile {
-  userId: string; accountId: string; displayName: string; username: string; role: string; staff: boolean;
+  userId: string; accountId: string; displayName: string; colorName: boolean; username: string; role: string; staff: boolean;
   bio: string; isPublic: boolean; hasAvatar: boolean; hasBanner: boolean; version: number;
   playtimeSeconds: number; joinedAt: Date; lastSeenAt: Date; showTokens: boolean; balance: number | null;
 }
@@ -124,7 +124,7 @@ export async function loadProfile(db: Db, name: string): Promise<PublicProfile |
   const pr = user.profile;
   const showTokens = !acct.lbHidden && !acct.lbBanned;
   return {
-    userId: user.id, accountId: acct.id, displayName: user.displayName, username: acct.username, role: user.role, staff: await isStaff(db, user),
+    userId: user.id, accountId: acct.id, displayName: user.displayName, colorName: user.colorNameOk, username: acct.username, role: user.role, staff: await isStaff(db, user),
     bio: pr?.bio ?? "", isPublic: pr?.isPublic ?? true, hasAvatar: !!pr?.avatarMime, hasBanner: !!pr?.bannerMime, version: pr?.updatedAt.getTime() ?? 0,
     playtimeSeconds: acct.playtimeTotalSeconds, joinedAt: acct.firstSeenAt, lastSeenAt: acct.lastSeenAt, showTokens, balance: showTokens ? (acct.balance?.balance ?? 0) : null,
   };

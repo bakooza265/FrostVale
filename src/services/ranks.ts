@@ -1,3 +1,4 @@
+import { checkRich } from "../lib/rich-limit.ts";
 import type { Db } from "../lib/db.ts";
 import { writeAudit } from "../lib/audit.ts";
 import { AppError } from "../lib/errors.ts";
@@ -14,8 +15,7 @@ const norm = (name: string) => {
 };
 const checkDisplay = (d: string) => {
   const v = d.trim();
-  if (!v || v.length > 120) throw new AppError("VALIDATION", "Display name must be 1 to 120 characters");
-  return v;
+  return checkRich(v, "Display name", { max: 120, min: 1 });
 };
 
 const LP_GROUP = /^[A-Za-z0-9_.-]{1,64}$/;

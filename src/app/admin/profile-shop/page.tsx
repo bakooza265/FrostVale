@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { getPrisma } from "../../../lib/db.ts";
 import { csrfToken, currentAuth } from "../../../web/session.ts";
 import { ITEM_KINDS, KIND_LABEL, STYLES, listAllItems } from "../../../services/profile-shop.ts";
-import { deleteProfileItemAction, saveProfileItemAction } from "../../actions.ts";
+import { adminProfileItemAction, deleteProfileItemAction, saveProfileItemAction } from "../../actions.ts";
 import { AdminNav } from "../AdminNav.tsx";
 import { Notice } from "../../Notice.tsx";
 import { ShopBadge } from "../../ProfileFx.tsx";
@@ -51,6 +51,28 @@ export default async function AdminProfileShop({ searchParams }: { searchParams:
                 </div>))}
             </div>
           </details>))}
+      </section>
+
+      <section className="card space-y-4">
+        <h2 className="font-semibold">Give, remove and set badges</h2>
+        <p className="text-sm text-zinc-400">Works with any item id (see the id under each item above), also items that are not for sale. Things you give cost the player nothing. The player must have a linked website account.</p>
+        {([["give", "Give an item"], ["remove", "Remove an item"]] as const).map(([op, title]) => (
+          <form key={op} action={adminProfileItemAction} className="flex flex-wrap items-end gap-3">{hidden}<input type="hidden" name="op" value={op} />
+            <div><label className="label" htmlFor={`${op}-p`}>Player</label><input id={`${op}-p`} name="player" className="input w-40" required maxLength={16} /></div>
+            <div><label className="label" htmlFor={`${op}-s`}>Item id</label><input id={`${op}-s`} name="slug" list="item-ids" className="input w-48 font-mono" required maxLength={40} /></div>
+            {op === "give" && <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" name="equip" defaultChecked /> Put it on their profile</label>}
+            <button className="btn">{title}</button>
+          </form>))}
+        <form action={adminProfileItemAction} className="flex flex-wrap items-end gap-3">{hidden}<input type="hidden" name="op" value="set" />
+          <div><label className="label" htmlFor="set-p">Player</label><input id="set-p" name="player" className="input w-40" required maxLength={16} /></div>
+          <div className="min-w-[16rem] flex-1"><label className="label" htmlFor="set-s">Set badges: up to 6 item ids, separated by spaces or commas (empty = none)</label><input id="set-s" name="slugs" className="input font-mono" placeholder="staff-mod special-founder" /></div>
+          <button className="btn">Set badges</button>
+        </form>
+        <datalist id="item-ids">{items.map((i) => <option key={i.slug} value={i.slug}>{i.name}</option>)}</datalist>
+        <form action={adminProfileItemAction} className="border-t border-zinc-800 pt-3">{hidden}<input type="hidden" name="op" value="premade" />
+          <p className="mb-2 text-sm text-zinc-400"><b>Premade items:</b> 16 staff and special badges (Owner, Admin, Moderator, Helper, Builder, Developer, Founder, Supporter, New Year 2027 ...) and one item for every name, banner and frame effect. They are added <b>not for sale</b>; give them out with the forms above, or tick &quot;For sale&quot; and set a price. Ones you already have are never changed.</p>
+          <button className="btn-ghost">Add the premade items</button>
+        </form>
       </section>
 
       <section className="card space-y-3">

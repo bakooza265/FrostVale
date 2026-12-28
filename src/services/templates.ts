@@ -75,6 +75,27 @@ export const TEMPLATES: SiteTemplate[] = [
     coin: "C", primary: "Move in", secondary: "Browse the shop",
     steps: [["Relax", "Join the town and settle in. Every {every} of real playtime pays 1 token."], ["Earn", "Tokens land in your account on their own. Link your Minecraft name on the site so they find you."], ["Spend", "Trade tokens for ranks, hats and perks. Items are delivered in game."]],
   },
+  {
+    id: "donut-smp", label: "Donut SMP Based Server", about: "For a Donut SMP style server: crates, money and a hard-core economy.", siteName: "Donut SMP", theme: "sunset",
+    eyebrow: "Donut SMP style server", words: ["Grind.", "Earn.", "Spend."],
+    tagline: "Play on the server and earn 1 token for every {every} you play (AFK time does not count). Spend tokens on crate keys, ranks and cosmetics. Tokens have no real-money value.",
+    coin: "D", primary: "Join the grind", secondary: "Open the shop",
+    steps: [["Grind", "Jump on the server and play. Every {every} of real playtime pays 1 token."], ["Earn", "Tokens land in your account on their own. Link your Minecraft name on the site so they find you."], ["Spend", "Trade tokens for crate keys, ranks and cosmetics, and climb the leaderboard."]],
+  },
+  {
+    id: "frostvale-ffa", label: "Frostvale FFA", about: "For Frostvale, an icy free-for-all (FFA) PvP server: kits, kills and leaderboards.", siteName: "Frostvale FFA", theme: "nord",
+    eyebrow: "Frostvale FFA", words: ["Fight.", "Earn.", "Spend."],
+    tagline: "Drop into the snow, win every free-for-all and earn 1 token for every {every} you play (AFK time does not count). Spend tokens on kits, kill effects and ranks. Tokens have no real-money value.",
+    coin: "F", primary: "Enter Frostvale", secondary: "Open the shop",
+    steps: [["Fight", "Join the arena and fight everyone. Every {every} of real playtime pays 1 token."], ["Earn", "Tokens land in your account on their own. Link your Minecraft name on the site so they find you."], ["Spend", "Trade tokens for kits, kill effects and ranks, and climb the leaderboard."]],
+  },
+  {
+    id: "spawner-shop", label: "Spawner Shop", about: "For a server that sells mob spawners: farms, grinders and an economy built on them.", siteName: "Spawner Shop", theme: "graphite",
+    eyebrow: "Spawner server", words: ["Play.", "Earn.", "Spawn."],
+    tagline: "Play on the server and earn 1 token for every {every} you play (AFK time does not count). Spend tokens on mob spawners for your farms, plus crate keys and ranks. Tokens have no real-money value.",
+    coin: "S", primary: "Start farming", secondary: "Browse spawners",
+    steps: [["Play", "Join the server and play. Every {every} of real playtime pays 1 token."], ["Earn", "Tokens land in your account on their own. Link your Minecraft name on the site so they find you."], ["Spawn", "Trade tokens for spawners, set up your grinder and climb the leaderboard."]],
+  },
 ];
 
 const KEY = "site.template";

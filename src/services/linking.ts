@@ -1,7 +1,7 @@
 import type { Db } from "../lib/db.ts";
 import { AppError } from "../lib/errors.ts";
 import { consume } from "../lib/rate-limit.ts";
-import { hashLinkCode } from "./link-codes.ts";
+import { getLinkCodePrefix, hashLinkCode } from "./link-codes.ts";
 import { normalizeUuid } from "./accounts.ts";
 import { isValidMcUsername } from "./accounts.ts";
 
@@ -12,7 +12,7 @@ export type ConfirmOutcome =
 const INVALID = "That code is invalid or has expired";
 
 /**
- * Handles `/rconfirmt <code>` typed by a player in-game. The plugin forwards the player's
+ * Handles `/confirmt <code>` typed by a player in-game. The plugin forwards the player's
  * identity from the server itself (UUID, name, whether the server authenticates players with
  * Mojang), so the website never has to trust anything the browser claims about Minecraft.
  *
@@ -28,7 +28,8 @@ export async function confirmInGame(
   const mcUuid = normalizeUuid(p.mcUuid);
   if (!isValidMcUsername(p.username)) throw new AppError("VALIDATION", "Invalid Minecraft username");
   let codeHash: string;
-  try { codeHash = hashLinkCode(p.code); } catch (e) { await consume(db, `confirm:uuid:${mcUuid}`, 10, 600, now); throw e; }
+  const prefix = await getLinkCodePrefix(db);
+  try { codeHash = hashLinkCode(p.code, prefix); } catch (e) { await consume(db, `confirm:uuid:${mcUuid}`, 10, 600, now); throw e; }
   // Typing codes is rate limited per player so guessing is pointless.
   await consume(db, `confirm:uuid:${mcUuid}`, 10, 600, now);
 

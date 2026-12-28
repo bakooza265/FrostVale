@@ -1,3 +1,4 @@
+import { visibleLength } from "./minimessage.ts";
 import { z } from "zod";
 import { AppError } from "./errors.ts";
 
@@ -13,12 +14,23 @@ export const minecraftUsername = z
   .trim()
   .regex(/^[A-Za-z0-9_]{3,16}$/, "Minecraft usernames are 3-16 characters: letters, numbers and underscores");
 
-export const displayName = z
+/** MiniMessage tags (<red>, <#ff0000>, </bold>), &-codes (&c, &#ff0000) and section signs: colour/format codes. */
+export const hasColorCodes = (s: string): boolean => /<\/?[a-z#!_][^>]*>|&[0-9a-fk-orA-FK-OR#]|§/.test(s);
+
+const displayNameBase = z
   .string()
   .trim()
-  .min(2, "Display name must be at least 2 characters")
-  .max(32, "Display name must be at most 32 characters")
   .refine(noControlChars, "Display name contains invalid characters");
+const nameLen = (s: string) => visibleLength(s);
+/** Players can not use colour codes in their name; an admin can allow it for one person (Admin > Web ranks > Accounts). */
+export const displayName = displayNameBase
+  .refine((s) => !hasColorCodes(s), "Colours and formatting codes are not allowed in names (ask an admin if you want them)")
+  .refine((s) => nameLen(s) >= 2, "Display name must be at least 2 characters")
+  .refine((s) => nameLen(s) <= 32, "Display name must be at most 32 characters");
+/** Admin-made accounts: colours allowed, the limit counts only visible characters. */
+export const displayNameAnyColor = displayNameBase
+  .refine((s) => nameLen(s) >= 2, "Display name must be at least 2 characters")
+  .refine((s) => nameLen(s) <= 32 && s.length <= 400, "Display name must be at most 32 characters");
 
 export const password = z
   .string()

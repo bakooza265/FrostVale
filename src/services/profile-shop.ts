@@ -10,9 +10,9 @@ export type ItemKind = (typeof ITEM_KINDS)[number];
 export const KIND_LABEL: Record<ItemKind, string> = { BADGE: "Badges", NAME: "Name effects", BANNER: "Banner effects", FRAME: "Avatar frames" };
 /** The only looks the site knows. An effect's "style" must be one of these for its kind; the CSS lives in globals.css (pe-name-*, pe-banner-*, pe-frame-*). */
 export const STYLES: Record<Exclude<ItemKind, "BADGE">, readonly string[]> = {
-  NAME: ["glow", "ice", "glitch", "rainbow", "neon", "gold", "fire"],
-  BANNER: ["snow", "confetti", "sparkles", "waves", "embers", "matrix", "aurora"],
-  FRAME: ["gold", "pulse", "neon", "rainbow", "fire"],
+  NAME: ["glow", "ice", "glitch", "rainbow", "neon", "gold", "fire", "sparkle", "wave", "pulse", "shadow"],
+  BANNER: ["snow", "confetti", "sparkles", "waves", "embers", "matrix", "aurora", "fireflies", "rain", "stars", "hearts"],
+  FRAME: ["gold", "pulse", "neon", "rainbow", "fire", "spin", "aurora", "electric"],
 };
 /** A player can show this many badges at once. One name effect, one banner effect, one frame. */
 export const MAX_SHOWN_BADGES = 6;

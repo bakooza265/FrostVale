@@ -5,9 +5,9 @@ import { parseImageRef } from "../lib/commands.ts";
 import { getSetting, setSetting } from "./settings.ts";
 import { listCustomThemes } from "./themes.ts";
 
-export const STATIC_THEMES = ["dark", "light", "midnight", "ocean", "forest", "sunset", "halloween", "christmas", "easter", "summer", "graphite", "mocha", "rose", "mint", "nord", "dracula", "paper", "lemonade", "neon-lights"] as const;
+export const STATIC_THEMES = ["dark", "light", "midnight", "ocean", "forest", "sunset", "halloween", "christmas", "easter", "summer", "graphite", "mocha", "rose", "mint", "nord", "dracula", "paper", "lemonade", "neon-lights", "newyear", "tabby", "midnight-cat"] as const;
 /** Animated themes can only be chosen by admins (personally or as the site default). */
-export const ANIMATED_THEMES = ["aurora", "starfield", "neon", "lava", "matrix", "sakura", "snow", "synthwave", "tide", "candy", "halloween-night", "christmas-lights", "easter-meadow", "summer-beach", "rainbow"] as const;
+export const ANIMATED_THEMES = ["aurora", "starfield", "neon", "lava", "matrix", "sakura", "snow", "synthwave", "tide", "candy", "halloween-night", "christmas-lights", "easter-meadow", "summer-beach", "rainbow", "newyear-fireworks", "tabby-paws", "midnight-cat-eyes"] as const;
 export const ALL_THEMES: readonly string[] = [...STATIC_THEMES, ...ANIMATED_THEMES];
 export const isAnimated = (t: string) => (ANIMATED_THEMES as readonly string[]).includes(t);
 
@@ -93,6 +93,12 @@ export const THEME_COLORS: Record<string, { bg: string; card: string; line: stri
   "halloween-night": { bg: "#0d0614", card: "#1a0f26", line: "#4a2a6b", text: "#fff1e0", muted: "#c8a5d9", accent: "#ff7a1a" },
   "christmas-lights": { bg: "#08150e", card: "#0f2418", line: "#2f5d3f", text: "#fff7f7", muted: "#a3c7ad", accent: "#ef4444" },
   "easter-meadow": { bg: "#f8f4ff", card: "#ffffff", line: "#cfe9c8", text: "#1f2f1d", muted: "#4f6f4a", accent: "#db2777" },
+  "newyear": { bg: "#0a0d1f", card: "#131836", line: "#3b3f78", text: "#fff9e6", muted: "#b9b3d9", accent: "#ffd166" },
+  "newyear-fireworks": { bg: "#070a1a", card: "#10153a", line: "#353b7a", text: "#fffaf0", muted: "#b7b4dc", accent: "#ff9f1c" },
+  "tabby": { bg: "#1f1510", card: "#2c1e16", line: "#6b4a34", text: "#fff4e8", muted: "#d2b196", accent: "#f59e0b" },
+  "tabby-paws": { bg: "#1d140f", card: "#2a1c14", line: "#69472f", text: "#fff3e6", muted: "#d0ad90", accent: "#fb923c" },
+  "midnight-cat": { bg: "#0c0d17", card: "#161827", line: "#33375a", text: "#f1f2ff", muted: "#a3a7cf", accent: "#a3e635" },
+  "midnight-cat-eyes": { bg: "#0a0b15", card: "#141626", line: "#31355a", text: "#f1f2ff", muted: "#a1a5cd", accent: "#bef264" },
   "rainbow": { bg: "#0b0b14", card: "#15152a", line: "#3a3a6b", text: "#f7f7ff", muted: "#a9a9d6", accent: "#f472b6" },
   "summer-beach": { bg: "#e9f8ff", card: "#ffffff", line: "#a9dcef", text: "#08293a", muted: "#1f5c76", accent: "#ea580c" },
 };

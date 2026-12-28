@@ -1,3 +1,5 @@
+import { checkRich } from "../lib/rich-limit.ts";
+import { storedMax, toPlain } from "../lib/minimessage.ts";
 import type { Db, DbOrTx } from "../lib/db.ts";
 import { writeAudit } from "../lib/audit.ts";
 import { AppError } from "../lib/errors.ts";
@@ -6,13 +8,13 @@ import { getSetting, setSetting } from "./settings.ts";
 export const SHOP_CLOSED_KEY = "shop.closed";
 export const SHOP_CLOSED_MESSAGE_KEY = "shop.closed_message";
 export const DEFAULT_CLOSED_MESSAGE = "The shop is closed right now. Please check back later.";
-export const CLOSED_MESSAGE_MAX = 200;
+export const CLOSED_MESSAGE_MAX = 400;   // visible characters; colour tags do not count
 
 export type ShopStatus = { closed: boolean; message: string };
 
 /** Plain text only: control characters removed, whitespace collapsed, length capped. */
 export function cleanClosedMessage(m: string): string {
-  return m.replace(/[\u0000-\u001f\u007f​-‏‪-‮⁦-⁩]/g, " ").replace(/\s+/g, " ").trim().slice(0, CLOSED_MESSAGE_MAX);
+  return m.replace(/[\u0000-\u001f\u007f​-‏‪-‮⁦-⁩]/g, " ").replace(/\s+/g, " ").trim().slice(0, storedMax(CLOSED_MESSAGE_MAX));
 }
 
 export async function getShopStatus(db: DbOrTx): Promise<ShopStatus> {
@@ -24,7 +26,7 @@ export async function getShopStatus(db: DbOrTx): Promise<ShopStatus> {
 export async function setShopStatus(
   db: Db, input: { closed: boolean; message: string }, actor: { actorUserId?: string | null; actorLabel: string },
 ): Promise<ShopStatus> {
-  const message = cleanClosedMessage(input.message);
+  const message = checkRich(cleanClosedMessage(input.message), "The closed message", { max: CLOSED_MESSAGE_MAX });
   if (typeof input.closed !== "boolean") throw new AppError("VALIDATION", "Closed must be true or false");
   return db.$transaction(async (tx) => {
     await setSetting(tx, SHOP_CLOSED_KEY, input.closed ? "1" : "0");
@@ -37,5 +39,5 @@ export async function setShopStatus(
 /** Throws when the shop is closed. Used by the buy flow. */
 export async function assertShopOpen(db: DbOrTx): Promise<void> {
   const s = await getShopStatus(db);
-  if (s.closed) throw new AppError("SHOP_CLOSED", s.message);
+  if (s.closed) throw new AppError("SHOP_CLOSED", toPlain(s.message));   // errors are shown as plain text, the shop page shows the colours
 }

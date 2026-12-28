@@ -5,7 +5,7 @@ This section is hidden: it is not linked from the public site. Admins see a "Dev
 ## What is in the box
 
 - **Website** (`web/`): Next.js + Prisma + PostgreSQL. Shop, votes, events, news, profiles, admin panel.
-- **Paper plugin** (`plugin/`): playtime earning, `/tokens`, `/redeem`, `/rconfirmt`, shop GUI, reward delivery.
+- **Paper plugin** (`plugin/`): playtime earning, `/tokens`, `/redeem`, `/confirmt`, shop GUI, reward delivery.
 - **Other platforms** (`platforms/`): Velocity, BungeeCord/Waterfall, Sponge, Fabric, Forge, NeoForge.
 
 ## Pages
@@ -25,4 +25,4 @@ This section is hidden: it is not linked from the public site. Admins see a "Dev
 - Tokens have no real-money value.
 - Prices and reward commands always come from the database, never from the browser.
 - Plugin requests are HMAC-signed with the server secret.
-- Passwords are hashed with Argon2id; Minecraft or Microsoft passwords are never asked for.
+- Passwords are stored safely; Minecraft or Microsoft passwords are never asked for.

@@ -10,7 +10,7 @@ export async function setWebAdmin(db: Db, p: { mcAccountId: string; admin: boole
     const acct = await tx.minecraftAccount.findUnique({ where: { id: p.mcAccountId }, include: { user: true } });
     if (!acct) throw new AppError("NOT_FOUND", "Unknown player");
     const user = acct.user;
-    if (!user || user.status !== "ACTIVE") throw new AppError("INVALID_STATE", `${acct.username} has no linked website account yet. They must register on the website and confirm with /rconfirmt first.`);
+    if (!user || user.status !== "ACTIVE") throw new AppError("INVALID_STATE", `${acct.username} has no linked website account yet. They must register on the website and confirm with /confirmt first.`);
     const target = p.admin ? "ADMIN" : "PLAYER";
     if (user.role === target) return { changed: false, username: acct.username };
     if (!p.admin) {

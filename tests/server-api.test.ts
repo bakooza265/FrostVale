@@ -155,7 +155,7 @@ describe("license route", () => {
 });
 
 describe("account linking via the API", () => {
-  it("confirms /rconfirmt codes and enforces the online-mode rule for Premium", async () => {
+  it("confirms /confirmt codes and enforces the online-mode rule for Premium", async () => {
     const input = regInput({ accountType: "PREMIUM" });
     const reg = await registerUser(t.prisma, input, { ip: ip() });
     const mcUuid = randomUUID();

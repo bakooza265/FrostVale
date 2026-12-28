@@ -12,9 +12,17 @@ import { BRANDING_DEFAULTS, getBranding } from "../services/branding.ts";
 import { getLicenseStatus, licenseRequired, reasonText } from "../services/license.ts";
 import { currentBoost } from "../services/extras.ts";
 import { MAINTENANCE_FALLBACK, buildMenu, getSiteConfig, menuPages } from "../services/site-config.ts";
+import { getT } from "../lib/i18n/server.ts";
 import { Rich } from "./Rich.tsx";
 import { Announcements } from "./Announcements.tsx";
-import { logoutAction, setDocsThemeAction, setMyThemeAction, setThemeAction } from "./actions.ts";
+import { AntiInspect } from "./AntiInspect.tsx";
+import { tvPref, tvOn } from "../lib/tv.ts";
+import { BackToTop } from "./BackToTop.tsx";
+import { AdblockWall } from "./AdblockWall.tsx";
+import { AdSlot } from "./AdSlot.tsx";
+import { getAdConfig, pageMatches } from "../services/ads.ts";
+import { getAntiInspect } from "../services/anti-inspect.ts";
+import { logoutAction, setLangAction, setDocsThemeAction, setMyThemeAction, setThemeAction } from "./actions.ts";
 
 export async function generateMetadata(): Promise<Metadata> {
   const look = await getAppearance(getPrisma()).catch(() => null);
@@ -35,7 +43,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const discordOn = !!(await getDiscordUrl(getPrisma()).catch(() => ""));
   const isAdmin = auth?.user.role === "ADMIN";
   const lic = await getLicenseStatus(getPrisma());
-  const path = (await headers()).get("x-pathname") ?? "/";
+  const hdrs = await headers();
+  const { t, lang, options: langOptions } = await getT();
+  const path = hdrs.get("x-pathname") ?? "/";
   // Without a valid license only the places an owner needs to fix it stay open.
   const openWithoutLicense = /^\/(admin|login|register|dev\/docs)(\/|$)/.test(path);
   const required = licenseRequired();
@@ -44,6 +54,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const maintenance = !!site?.general.maintenance;
   const inMaintenance = maintenance && !isAdmin && !/^\/login(\/|$)/.test(path);
   const jar = await cookies();   // set by proxy.ts, and only for messages this site signed
+  const antiInspect = !isAdmin && (await getAntiInspect(getPrisma()).catch(() => false));
+  const ads = await getAdConfig(getPrisma()).catch(() => null);
+  const adPage = !!ads && !inMaintenance && pageMatches(ads.pages, path);
   const boost = await currentBoost(getPrisma()).catch(() => null);
   const customs = await listCustomThemes(getPrisma()).catch(() => []);
   const mine = parseMine(jar.get("ts_mine")?.value);
@@ -60,8 +73,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const choices: readonly string[] = isAdmin || onDocs ? ALL_THEMES : STATIC_THEMES;
   const pickTheme = onDocs ? setDocsThemeAction : setThemeAction;
   return (
-    <html lang="en" data-theme={theme} data-fx={custom?.fx ?? "none"} style={htmlStyle}>
-      <body className={look.backgroundUrl ? "has-bg" : undefined} style={bgStyle}>
+    <html lang={lang} data-theme={theme} data-fx={custom?.fx ?? "none"} data-motion={jar.get("ts_motion")?.value === "off" ? "off" : undefined} data-tv={tvOn(tvPref(jar.get("ts_tv")?.value), hdrs.get("user-agent") ?? "") ? "1" : undefined} data-dense={jar.get("ts_dense")?.value === "1" ? "1" : undefined} style={htmlStyle}>
+      <body className={look.backgroundUrl ? "has-bg" : undefined} style={bgStyle} suppressHydrationWarning>
+        <BackToTop />
+        {antiInspect && <AntiInspect />}
+        {adPage && ads!.blockAdblock && !isAdmin && <AdblockWall />}
         <header className="border-b border-zinc-800">
           <nav className="mx-auto flex max-w-4xl flex-wrap items-center gap-4 px-4 py-3 text-sm">
             <Link href="/" className="flex items-center gap-2 font-bold text-zinc-100">
@@ -105,14 +121,23 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 </details>
               </div>
             </details>
+            {langOptions.length > 1 && (
+              <form action={setLangAction} className="flex items-center">
+                <input type="hidden" name="from" value={path} />
+                <select name="lang" defaultValue={lang} aria-label={t("nav.language")} className="input !w-auto !py-1 text-xs">
+                  {langOptions.map((o) => <option key={o.code} value={o.code}>{o.name}</option>)}
+                </select>
+                <button className="btn-ghost text-xs">OK</button>
+              </form>)}
             {auth ? (
               <>
-                {isAdmin && <Link href="/admin">Admin</Link>}
+                {isAdmin && <Link href="/admin">{t("nav.admin")}</Link>}
                 <Link href="/account">{auth.user.minecraftUsername}</Link>
-                <form action={logoutAction}><input type="hidden" name="_csrf" value={csrf} /><button className="btn-ghost">Sign out</button></form>
+                <Link href="/settings">{t("nav.settings")}</Link>
+                <form action={logoutAction}><input type="hidden" name="_csrf" value={csrf} /><button className="btn-ghost">{t("nav.logout")}</button></form>
               </>
             ) : (
-              <><Link href="/login">Sign in</Link><Link href="/register" className="btn">Register</Link></>
+              <><Link href="/login">{t("nav.login")}</Link><Link href="/register" className="btn">{t("nav.register")}</Link></>
             )}
           </nav>
         </header>
@@ -126,7 +151,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           </div>)}
         {!blocked && !inMaintenance && boost && <div className="bg-amber-500/15 px-4 py-2 text-center text-sm text-amber-300">{boost.label}: x{boost.multiplier} {brand.currencyMany} from playtime until {boost.endsAt.toISOString().slice(0, 16).replace("T", " ")} UTC</div>}
         {!blocked && !inMaintenance && <Announcements />}
-        <main className="mx-auto max-w-4xl px-4 py-8">{inMaintenance ? (
+        <a href="#main" className="skip-link">Skip to content</a>
+        <main id="main" className="mx-auto max-w-4xl px-4 py-8">{inMaintenance ? (
           <div className="card space-y-2 text-center">
             <h1 className="text-xl font-bold">Back soon</h1>
             <p className="text-sm text-zinc-300"><Rich text={site?.general.maintenanceMessage || MAINTENANCE_FALLBACK} /></p>
@@ -135,7 +161,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <div className="card space-y-2 text-center">
             <h1 className="text-xl font-bold">This site is not available right now</h1>
             <p className="text-sm text-zinc-400">The website&apos;s license is not active.{isAdmin ? <> <Link href="/admin/license" className="underline">Open Admin &gt; License</Link> to fix it.</> : " The owner needs to fix this; please try again later."}</p>
-          </div>) : children}</main>
+          </div>) : (<>{adPage && ads!.adHtml && <AdSlot html={ads!.adHtml} height={ads!.adHeight} />}{children}</>)}</main>
         {(brand.footer || brand.poweredBy) && (
           <footer className="mx-auto max-w-4xl px-4 pb-10 text-center text-xs text-zinc-500">
             {brand.footer && <p>{brand.footer}</p>}

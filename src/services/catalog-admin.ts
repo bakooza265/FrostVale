@@ -1,3 +1,5 @@
+import { isP2wSlug, getDual, p2wItemOk } from "./dual-tokens.ts";
+import { checkRich } from "../lib/rich-limit.ts";
 import type { Db } from "../lib/db.ts";
 import { grantCommandsOf } from "./ranks.ts";
 import { getRankHooks } from "./rank-hooks.ts";
@@ -36,9 +38,9 @@ export interface CategoryInput { id?: string; name: string; description?: string
 
 export async function saveCategory(db: Db, input: CategoryInput, actor: Actor) {
   const name = input.name.trim();
-  if (!name || name.length > 64) throw new AppError("VALIDATION", "Category name must be 1 to 64 characters");
+  checkRich(name, "Category name", { max: 64, min: 1 });
   const description = (input.description ?? "").trim();
-  if (description.length > 255) throw new AppError("VALIDATION", "Description is too long (max 255)");
+  checkRich(description, "Description", { max: 255 });
   const iconMaterial = (input.iconMaterial ?? "CHEST").trim().toUpperCase() || "CHEST";
   if (!MATERIAL.test(iconMaterial)) throw new AppError("VALIDATION", "Icon must be a Minecraft material name like CHEST or DIAMOND");
   const sortOrder = wholeNumber(input.sortOrder ?? 0, "Sort order", -10000, 10000);
@@ -80,6 +82,7 @@ export interface ProductInput {
   rankName?: string;
   /** Event id (like "halloween"): the item is then priced in that event's tokens and only sold while the event runs. */
   eventSlug?: string;
+  cosmeticOnly?: boolean;
   price: number | string;
   type?: string;
   iconMaterial?: string;
@@ -93,9 +96,9 @@ export interface ProductInput {
 
 export async function saveProduct(db: Db, input: ProductInput, actor: Actor) {
   const name = input.name.trim();
-  if (!name || name.length > 64) throw new AppError("VALIDATION", "Item name must be 1 to 64 characters");
+  checkRich(name, "Item name", { max: 64, min: 1 });
   const description = (input.description ?? "").trim();
-  if (description.length > 2000) throw new AppError("VALIDATION", "Description is too long (max 2000)");
+  checkRich(description, "Description", { max: 2000 });
   const price = wholeNumber(input.price, "Price", 0, 1_000_000_000);
   const type = (input.type ?? "ITEM").toUpperCase();
   if (!(TYPES as readonly string[]).includes(type)) throw new AppError("VALIDATION", "Unknown item type");
@@ -121,13 +124,18 @@ export async function saveProduct(db: Db, input: ProductInput, actor: Actor) {
     const ev = await db.shopEvent.findUnique({ where: { slug: eventSlug } });
     if (!ev) throw new AppError("VALIDATION", `There is no event called "${eventSlug}". Create it first (Admin > Events)`);
     eventId = ev.id;
+    if (isP2wSlug(eventSlug)) {
+      const d = await getDual(db);
+      if (!d.enabled) throw new AppError("VALIDATION", `${d.p2wName} are switched off. Turn them on in Admin > Two token kinds first.`);
+      if (!p2wItemOk(d, Boolean(input.cosmeticOnly))) throw new AppError("VALIDATION", `Pay-to-win is not allowed on this server, so items for ${d.p2wName} must be ticked "cosmetic / perk only" (no gameplay advantage).`);
+    }
   }
   if (enabled && commands.length + rankCommands === 0) throw new AppError("VALIDATION", "An item needs at least one command to be for sale (what should the server do when it is bought? A rank item can use the rank's own grant command)");
 
   return db.$transaction(async (tx) => {
     if (!(await tx.category.findUnique({ where: { id: input.categoryId } }))) throw new AppError("NOT_FOUND", "Category not found");
     let id = input.id;
-    const data = { categoryId: input.categoryId, name, description, imageUrl, price, type: type as ProductTypeName, iconMaterial, lore, commands, stockLimit, perPlayerLimit, sortOrder, enabled, rankName, eventId };
+    const data = { categoryId: input.categoryId, name, description, imageUrl, price, type: type as ProductTypeName, iconMaterial, lore, commands, stockLimit, perPlayerLimit, sortOrder, enabled, rankName, eventId, cosmeticOnly: Boolean(input.cosmeticOnly) };
     if (id) {
       const existing = await tx.product.findUnique({ where: { id } });
       if (!existing || existing.deletedAt) throw new AppError("NOT_FOUND", "Item not found");

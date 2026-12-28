@@ -1,12 +1,12 @@
 import Link from "next/link";
 
-type Current = "overview" | "shop" | "appearance" | "ranks" | "events" | "themes" | "templates" | "embed" | "uptime" | "console" | "news" | "health" | "branding" | "codes" | "extras" | "license" | "docs" | "webranks" | "profileshop" | "site";
+type Current = "languages" | "dual" | "overview" | "shop" | "appearance" | "ranks" | "events" | "themes" | "templates" | "embed" | "uptime" | "console" | "news" | "health" | "branding" | "codes" | "extras" | "license" | "docs" | "webranks" | "profileshop" | "site" | "connect" | "linking";
 
 /** The admin menu, in groups so it stays readable: what players buy, how the website looks and reads, and the server side. */
 const GROUPS: { title: string; items: [href: string, key: Current, label: string][] }[] = [
-  { title: "Shop & players", items: [["/admin", "overview", "Overview"], ["/admin/shop", "shop", "Shop items"], ["/admin/ranks", "ranks", "Ranks"], ["/admin/webranks", "webranks", "Web ranks"], ["/admin/profile-shop", "profileshop", "Profile shop"], ["/admin/events", "events", "Events"], ["/admin/codes", "codes", "Codes"], ["/admin/extras", "extras", "Extras"]] },
+  { title: "Shop & players", items: [["/admin", "overview", "Overview"], ["/admin/shop", "shop", "Shop items"], ["/admin/ranks", "ranks", "Ranks"], ["/admin/webranks", "webranks", "Web ranks"], ["/admin/dual", "dual", "Two token kinds & alerts"], ["/admin/languages", "languages", "Languages & messages"], ["/admin/profile-shop", "profileshop", "Profile shop"], ["/admin/events", "events", "Events"], ["/admin/codes", "codes", "Codes"], ["/admin/extras", "extras", "Extras"]] },
   { title: "Website", items: [["/admin/site", "site", "Site settings"], ["/admin/appearance", "appearance", "Appearance"], ["/admin/branding", "branding", "Branding"], ["/admin/themes", "themes", "Themes"], ["/admin/templates", "templates", "Templates"], ["/admin/news", "news", "News"], ["/admin/docs", "docs", "Docs access"], ["/admin/embed", "embed", "Embed"]] },
-  { title: "Server & license", items: [["/admin/uptime", "uptime", "Uptime"], ["/admin/console", "console", "Console"], ["/admin/health", "health", "Health"], ["/admin/license", "license", "License"]] },
+  { title: "Server & license", items: [["/admin/connect", "connect", "Connect server"], ["/admin/linking", "linking", "Account linking"], ["/admin/uptime", "uptime", "Uptime"], ["/admin/console", "console", "Console"], ["/admin/health", "health", "Health"], ["/admin/license", "license", "License"]] },
 ];
 
 export function AdminNav({ current }: { current: Current }) {

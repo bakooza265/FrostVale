@@ -1,3 +1,4 @@
+import { checkRich } from "../lib/rich-limit.ts";
 import type { Db } from "../lib/db.ts";
 import { writeAudit } from "../lib/audit.ts";
 import { AppError } from "../lib/errors.ts";
@@ -25,7 +26,7 @@ export async function listWebRanks(db: Db): Promise<WebRankView[]> {
 export async function saveWebRank(db: Db, p: { name: string; display: string; priority: number; staff: boolean }, actor: Actor): Promise<WebRankView> {
   const name = checkWebRankName(p.name);
   const display = p.display.trim();
-  if (!display || display.length > 120) throw new AppError("VALIDATION", "The badge text must be 1 to 120 characters");
+  checkRich(display, "The badge text", { max: 120, min: 1 });
   if (!Number.isInteger(p.priority) || p.priority < -1000 || p.priority > 1000) throw new AppError("VALIDATION", "Priority must be a whole number from -1000 to 1000");
   return db.$transaction(async (tx) => {
     const r = await tx.webRank.upsert({ where: { name }, create: { name, display, priority: p.priority, staff: p.staff }, update: { display, priority: p.priority, staff: p.staff } });
@@ -57,7 +58,7 @@ export async function giveWebRank(db: Db, p: { mcAccountId: string; rank: string
     const acct = await tx.minecraftAccount.findUnique({ where: { id: p.mcAccountId }, include: { user: true } });
     if (!acct) throw new AppError("NOT_FOUND", "Unknown player");
     const user = acct.user;
-    if (!user || user.status !== "ACTIVE") throw new AppError("INVALID_STATE", `${acct.username} has no linked website account yet. They must register on the website and confirm with /rconfirmt first.`);
+    if (!user || user.status !== "ACTIVE") throw new AppError("INVALID_STATE", `${acct.username} has no linked website account yet. They must register on the website and confirm with /confirmt first.`);
     const wr = await tx.webRank.findUnique({ where: { name: rank } });
     if (!wr) throw new AppError("NOT_FOUND", `There is no website rank "${rank}". Try /tokens admin webrank list`);
     const has = await tx.userWebRank.findUnique({ where: { userId_webRankId: { userId: user.id, webRankId: wr.id } } });
