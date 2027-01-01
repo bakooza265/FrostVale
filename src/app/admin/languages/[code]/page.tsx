@@ -49,7 +49,7 @@ export default async function EditLanguage({ params, searchParams }: { params: P
       </form>
 
       {ns === "game" && total === 0 ? (
-        <div className="card text-sm text-zinc-400">The plugin has not reported its messages yet. Start the server with the plugin connected (version 6.47.0 or newer) and reload this page.</div>
+        <div className="card text-sm text-zinc-400">The plugin has not reported its messages yet. Start the server with the plugin connected (version 6.51.0 or newer) and reload this page.</div>
       ) : (
         <form action={languageStringsAction} className="space-y-3">
           {hidden}<input type="hidden" name="code" value={code} /><input type="hidden" name="ns" value={ns} />
