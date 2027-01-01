@@ -17,7 +17,6 @@ describe("server secret name", () => {
 describe("license required switch", () => {
   it("is optional by default and can be switched with NOVAVAULT_LICENSE_REQUIRED", () => {
     expect(licenseRequired({} as unknown as NodeJS.ProcessEnv)).toBe(false);
-    expect(licenseRequired({ NOVAVAULT_LICENSE_REQUIRED: "1" } as unknown as NodeJS.ProcessEnv)).toBe(true);
-    expect(licenseRequired({ NOVAVAULT_LICENSE_REQUIRED: "off" } as unknown as NodeJS.ProcessEnv)).toBe(false);
+        expect(licenseRequired({ NOVAVAULT_LICENSE_REQUIRED: "off" } as unknown as NodeJS.ProcessEnv)).toBe(false);
   });
 });

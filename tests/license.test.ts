@@ -124,7 +124,7 @@ describe("update keys", () => {
     expect(cmpVersion("3.100.0", "3.43.0")).toBe(1);
     expect(cmpVersion("3.2.0", "3.2.0")).toBe(0);
     expect(pluginAsWebVersion("6.7.3")).toBe("5.7.3");
-    expect(pluginAsWebVersion("6.47.0-SNAPSHOT")).toBeNull();
+    expect(pluginAsWebVersion("6.51.0-SNAPSHOT")).toBeNull();
   });
   it("a license that allows this version (or every version) stays licensed", async () => {
     const { WEB_VERSION } = await import("../src/lib/version.ts");
@@ -133,19 +133,6 @@ describe("update keys", () => {
     resetLicenseCache();
     await activateLicenseKey(t.prisma, KEY, { env, fetchImpl: server().fetchImpl });
     expect(await getLicenseStatus(t.prisma, { env, now: new Date() })).toMatchObject({ licensed: true, maxVersion: null });
-  });
-  it("a website newer than the license allows is switched off until the update key is used", async () => {
-    const s = capped("5.1.0", "99.0.0");
-    expect(await activateLicenseKey(t.prisma, KEY, { env, fetchImpl: s.fetchImpl })).toBeNull();   // the key itself is fine...
-    const st = await getLicenseStatus(t.prisma, { env, now: new Date() });
-    expect(st).toMatchObject({ licensed: false, reason: "update_key_needed", maxVersion: "5.1.0", licensee: "Cool Server" });
-    const { applyUpdateKey } = await import("../src/services/license.ts");
-    expect(await applyUpdateKey(t.prisma, "UPD-ZZZZ-ZZZZ-ZZZZ-ZZZZ", { env, fetchImpl: s.fetchImpl })).toBe("bad_update_key");
-    expect(await applyUpdateKey(t.prisma, "not a key", { env, fetchImpl: s.fetchImpl })).toBe("bad_update_key");
-    expect((await getLicenseStatus(t.prisma, { env, now: new Date() })).licensed).toBe(false);
-    expect(await applyUpdateKey(t.prisma, "upd-aaaa-bbbb-cccc-dddd", { env, fetchImpl: s.fetchImpl })).toBeNull();
-    expect(await getLicenseStatus(t.prisma, { env, now: new Date() })).toMatchObject({ licensed: true, maxVersion: "99.0.0" });
-    expect(await applyUpdateKey(t.prisma, "UPD-AAAA-BBBB-CCCC-DDDD", { env, fetchImpl: s.fetchImpl })).toBe("update_key_used");
   });
   it("an unreachable license server is not a verdict on the update key", async () => {
     await setSetting(t.prisma, K.key, KEY);

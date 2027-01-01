@@ -24,6 +24,7 @@ import { setEarningFromAdmin, validateRate } from "../services/settings.ts";
 import { findAccountByUsername } from "../services/queries.ts";
 import { revalidatePath } from "next/cache";
 import { ALL_THEMES, isAnimated, setAppearance } from "../services/appearance.ts";
+import { canUseTheme, isSoundTheme, userHasSoundAccess, setAudioEnabled, setMinRank, setThemeAudio } from "../services/theme-audio.ts";
 import { setShopStatus } from "../services/shop-status.ts";
 import { runProbe } from "../services/uptime.ts";
 import { getServerInfo } from "../services/server-info.ts";
@@ -39,6 +40,13 @@ import { headers } from "next/headers";
 import { OAUTH_STATE_COOKIE } from "../web/session.ts";
 import { saveLinkCodePrefix } from "../services/link-codes.ts";
 import { MENU_KEYS, TEXT_FIELDS, deleteSitePage, saveGeneral, saveHome, saveMenu, saveSitePage, saveTexts, type MenuKey, type TextKey } from "../services/site-config.ts";
+import { cancelGiveaway, createGiveaway, deleteGiveaway, drawGiveaway, enterGiveaway } from "../services/giveaways.ts";
+import { addExampleDoors, clearDoor, openDoor, saveAdventConfig, saveDoor } from "../services/advent.ts";
+import { addExampleTiers, adminGiveStars, claimTier, deleteTier, saveTier, savePassConfig } from "../services/pass.ts";
+import { banPlayer, unbanPlayer } from "../services/bans.ts";
+import { finishAccountDeletion, requestAccountDeletion } from "../services/account-delete.ts";
+import { addDefaultCategories, createThread, deleteCategory as deleteForumCategory, deletePost as deleteForumPost, editPost, moderateThread, replyToThread, saveCategory as saveForumCategory, setForumEnabled } from "../services/forum.ts";
+import { deleteClip, saveClip } from "../services/clips.ts";
 import { createCodes, deleteCode, redeemAnyCode, setCodeEnabled } from "../services/codes.ts";
 import { getExtras, saveExtras } from "../services/extras.ts";
 import { flashUrl } from "../lib/flash.ts";
@@ -501,7 +509,9 @@ export async function setThemeAction(form: FormData) {
   const jar = await cookies();
   // Animated themes: admins on every page, everybody else only on the developer docs (setDocsThemeAction). Enforced here (and again when rendering), so a crafted request gets nothing.
   let ok = false;
-  if (ALL_THEMES.includes(theme)) ok = !isAnimated(theme) || ctx?.user.role === "ADMIN";
+  const admin = ctx?.user.role === "ADMIN";
+  if (ALL_THEMES.includes(theme)) ok = !isAnimated(theme) || admin;
+  else if (isSoundTheme(theme)) ok = canUseTheme(theme, { admin, sound: admin || (await userHasSoundAccess(getPrisma(), ctx?.user.id ?? null).catch(() => false)) });
   else if (theme === "mine") ok = parseMine(jar.get("ts_mine")?.value) !== null;
   else { const c = (await listCustomThemes(getPrisma()).catch(() => [])).find((t) => t.id === theme); ok = !!c && (c.fx === "none" || ctx?.user.role === "ADMIN"); }
   if (!ok) return;
@@ -517,9 +527,9 @@ export async function setDocsThemeAction(form: FormData) {
   const theme = str(form, "theme");
   const jar = await cookies();
   if (theme === "") { jar.delete("ts_doctheme"); revalidatePath("/", "layout"); return; }
-  let ok = ALL_THEMES.includes(theme);
+  let ok = ALL_THEMES.includes(theme) || isSoundTheme(theme);
   if (!ok && theme === "mine") ok = parseMine(jar.get("ts_mine")?.value) !== null;
-  if (!ok && !ALL_THEMES.includes(theme) && theme !== "mine") ok = (await listCustomThemes(getPrisma()).catch(() => [])).some((t) => t.id === theme);
+  if (!ok && !ALL_THEMES.includes(theme) && !isSoundTheme(theme) && theme !== "mine") ok = (await listCustomThemes(getPrisma()).catch(() => [])).some((t) => t.id === theme);
   if (!ok) return;
   jar.set("ts_doctheme", theme, themeCookie(theme));
   revalidatePath("/", "layout");
@@ -1205,4 +1215,213 @@ export async function removeBuiltinAdminAction(form: FormData) {
     await removeBuiltinAdmin(getPrisma(), actorOf(ctx));
   } catch (e) { return fail("/admin", e); }
   redirect(flashUrl("/admin", "ok", "The built-in admin was removed"));
+}
+
+// ---------------------------------------------------------------- giveaways
+export async function giveawayCreateAction(form: FormData) {
+  try {
+    const ctx = requireAdmin(await guard(form));
+    await createGiveaway(getPrisma(), {
+      title: str(form, "title"), description: str(form, "description"), prizeText: str(form, "prizeText"), currency: str(form, "currency"),
+      amount: Number(str(form, "amount") || "0"), winners: Number(str(form, "winners") || "1"), endsAt: parseEventDate(str(form, "endsAt"), true),
+    }, actorOf(ctx));
+  } catch (e) { return fail("/admin/giveaways", e); }
+  revalidatePath("/giveaways");
+  redirect(flashUrl("/admin/giveaways", "ok", "Giveaway started"));
+}
+
+export async function giveawayAdminAction(form: FormData) {
+  let msg = "Done";
+  try {
+    const ctx = requireAdmin(await guard(form));
+    const id = str(form, "id"), db = getPrisma();
+    const what = str(form, "what");
+    if (what === "draw") {
+      const r = await drawGiveaway(db, id, actorOf(ctx));
+      msg = r.winners.length ? `Winners: ${r.winners.map((w) => w.name).join(", ")} (${r.entries} entered)` : "Nobody had entered, so there are no winners";
+    } else if (what === "cancel") await cancelGiveaway(db, id, actorOf(ctx));
+    else if (what === "delete") await deleteGiveaway(db, id, actorOf(ctx));
+    else throw new AppError("VALIDATION", "Unknown action");
+  } catch (e) { return fail("/admin/giveaways", e); }
+  revalidatePath("/giveaways");
+  redirect(flashUrl("/admin/giveaways", "ok", msg));
+}
+
+export async function giveawayEnterAction(form: FormData) {
+  try {
+    const ctx = requireLinked(await guard(form));
+    const db = getPrisma();
+    const account = await db.minecraftAccount.findUnique({ where: { userId: ctx.user.id } });
+    if (!account) throw new AppError("ACCOUNT_NOT_LINKED", "Link your Minecraft account first");
+    await enterGiveaway(db, str(form, "id"), account.id);
+  } catch (e) { return fail("/giveaways", e); }
+  redirect(flashUrl("/giveaways", "ok", "You are in! Good luck."));
+}
+
+// ---------------------------------------------------------------- clips
+export async function clipSaveAction(form: FormData) {
+  let msg = "";
+  try {
+    const ctx = requireAdmin(await guard(form));
+    const id = str(form, "id");
+    await saveClip(getPrisma(), id || null, { kind: str(form, "kind"), title: str(form, "title"), description: str(form, "description"), url: str(form, "url"), versionTag: str(form, "versionTag"), published: form.get("published") === "1", pinned: form.get("pinned") === "1" }, actorOf(ctx));
+    msg = id ? "Clip saved" : "Clip added";
+  } catch (e) { return fail("/admin/clips", e); }
+  revalidatePath("/clips");
+  redirect(flashUrl("/admin/clips", "ok", msg));
+}
+
+export async function clipDeleteAction(form: FormData) {
+  try { const ctx = requireAdmin(await guard(form)); await deleteClip(getPrisma(), str(form, "id"), actorOf(ctx)); } catch (e) { return fail("/admin/clips", e); }
+  revalidatePath("/clips");
+  redirect(flashUrl("/admin/clips", "ok", "Clip deleted"));
+}
+
+// ---------------------------------------------------------------- reward pass + advent calendar
+const adminDo = async (form: FormData, back: string, fn: (ctx: ReturnType<typeof actorOf> , raw: Awaited<ReturnType<typeof guard>>) => Promise<string>) => {
+  let msg = "";
+  try { const ctx = requireAdmin(await guard(form)); msg = await fn(actorOf(ctx), ctx); } catch (e) { return fail(back, e); }
+  revalidatePath("/pass"); revalidatePath("/advent");
+  redirect(flashUrl(back, "ok", msg));
+};
+const n = (form: FormData, k: string) => Number(str(form, k) || "0");
+
+export async function passConfigAction(form: FormData) {
+  return adminDo(form, "/admin/pass", async (a) => {
+    await savePassConfig(getPrisma(), { enabled: form.get("enabled") === "1", title: str(form, "title"), starsDaily: n(form, "starsDaily"), starsStreak7: n(form, "starsStreak7"), starsVote: n(form, "starsVote"), starsHour: n(form, "starsHour"), starsAdvent: n(form, "starsAdvent") }, a);
+    return "Saved";
+  });
+}
+export async function passTierSaveAction(form: FormData) {
+  return adminDo(form, "/admin/pass", async (a) => {
+    await saveTier(getPrisma(), str(form, "id") || null, { level: n(form, "level"), stars: n(form, "stars"), label: str(form, "label"), kind: str(form, "kind"), tokens: n(form, "tokens"), eventSlug: str(form, "eventSlug"), commands: str(form, "commands") }, a);
+    return "Tier saved";
+  });
+}
+export async function passTierDeleteAction(form: FormData) { return adminDo(form, "/admin/pass", async (a) => { await deleteTier(getPrisma(), str(form, "id"), a); return "Tier deleted"; }); }
+export async function passExamplesAction(form: FormData) { return adminDo(form, "/admin/pass", async (a) => `Added ${await addExampleTiers(getPrisma(), a)} example tiers`); }
+export async function passGiveStarsAction(form: FormData) {
+  return adminDo(form, "/admin/pass", async (a) => { const r = await adminGiveStars(getPrisma(), { username: str(form, "username"), amount: n(form, "amount"), note: str(form, "note") }, a); return `${r.name} now has ${r.stars} stars`; });
+}
+export async function adventConfigAction(form: FormData) {
+  return adminDo(form, "/admin/advent", async (a) => { await saveAdventConfig(getPrisma(), { enabled: form.get("enabled") === "1", title: str(form, "title"), start: str(form, "start"), doors: n(form, "doors"), catchUp: form.get("catchUp") === "1" }, a); return "Saved"; });
+}
+export async function adventDoorSaveAction(form: FormData) {
+  return adminDo(form, "/admin/advent", async (a) => { await saveDoor(getPrisma(), { day: n(form, "day"), label: str(form, "label"), kind: str(form, "kind"), tokens: n(form, "tokens"), eventSlug: str(form, "eventSlug"), commands: str(form, "commands") }, a); return `Door ${n(form, "day")} saved`; });
+}
+export async function adventDoorClearAction(form: FormData) { return adminDo(form, "/admin/advent", async (a) => { await clearDoor(getPrisma(), n(form, "day"), a); return "Door emptied"; }); }
+export async function adventExamplesAction(form: FormData) { return adminDo(form, "/admin/advent", async (a) => `Filled ${await addExampleDoors(getPrisma(), a)} empty doors`); }
+
+async function myAccount(form: FormData) {
+  const ctx = requireLinked(await guard(form));
+  const account = await getPrisma().minecraftAccount.findUnique({ where: { userId: ctx.user.id } });
+  if (!account) throw new AppError("ACCOUNT_NOT_LINKED", "Link your Minecraft account first");
+  return account;
+}
+export async function passClaimAction(form: FormData) {
+  let msg = "";
+  try { const acct = await myAccount(form); msg = `Claimed: ${(await claimTier(getPrisma(), acct.id, str(form, "id"))).label}`; } catch (e) { return fail("/pass", e); }
+  redirect(flashUrl("/pass", "ok", msg));
+}
+export async function adventOpenAction(form: FormData) {
+  let msg = "";
+  try { const acct = await myAccount(form); const r = await openDoor(getPrisma(), acct.id, n(form, "day")); msg = `You got: ${r.label}${r.stars ? ` (+${r.stars} star${r.stars > 1 ? "s" : ""})` : ""}`; } catch (e) { return fail("/advent", e); }
+  redirect(flashUrl("/advent", "ok", msg));
+}
+
+// ---------------------------------------------------------------- bans
+export async function banAction(form: FormData) {
+  let msg = "";
+  try {
+    const ctx = requireAdmin(await guard(form));
+    const mins = str(form, "minutes").trim();
+    const b = await banPlayer(getPrisma(), { username: str(form, "username"), reason: str(form, "reason"), minutes: mins ? Number(mins) : null }, actorOf(ctx));
+    msg = `${b.username} is banned${b.expiresAt ? "" : " for good"}`;
+  } catch (e) { return fail("/admin/bans", e); }
+  redirect(flashUrl("/admin/bans", "ok", msg));
+}
+export async function unbanAction(form: FormData) {
+  try { const ctx = requireAdmin(await guard(form)); await unbanPlayer(getPrisma(), str(form, "username"), actorOf(ctx)); } catch (e) { return fail("/admin/bans", e); }
+  redirect(flashUrl("/admin/bans", "ok", "Unbanned"));
+}
+
+// ---------------------------------------------------------------- delete my account (password + in-game confirmation)
+export async function deleteRequestAction(form: FormData) {
+  try {
+    const ctx = await guard(form);
+    const r = await requestAccountDeletion(getPrisma(), ctx.user.id, str(form, "password"));
+    if (r.code) (await cookies()).set("nv_del", r.code, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/settings", maxAge: 900 });
+  } catch (e) { return fail("/settings/delete", e); }
+  redirect("/settings/delete");
+}
+export async function deleteFinishAction(form: FormData) {
+  try {
+    const ctx = await guard(form);
+    await finishAccountDeletion(getPrisma(), ctx.user.id, str(form, "password"), str(form, "minecraftUsername"));
+  } catch (e) { return fail("/settings/delete", e); }
+  await clearSessionCookies();
+  redirect("/?ok=" + encodeURIComponent("Your account was deleted."));
+}
+
+// ---------------------------------------------------------------- forum
+async function poster(form: FormData) {
+  const ctx = requireLinked(await guard(form));
+  return { userId: ctx.user.id, username: ctx.user.minecraftUsername, isAdmin: ctx.user.role === "ADMIN" };
+}
+export async function forumThreadAction(form: FormData) {
+  const slug = str(form, "category");
+  let to = `/forum/${slug}`;
+  try { const th = await createThread(getPrisma(), await poster(form), { categorySlug: slug, title: str(form, "title"), body: str(form, "body") }); to = `/forum/t/${th.id}`; } catch (e) { return fail(to, e); }
+  redirect(to);
+}
+export async function forumReplyAction(form: FormData) {
+  const id = str(form, "thread");
+  try { await replyToThread(getPrisma(), await poster(form), id, str(form, "body")); } catch (e) { return fail(`/forum/t/${id}`, e); }
+  redirect(`/forum/t/${id}?page=last`);
+}
+export async function forumEditAction(form: FormData) {
+  let id = str(form, "thread");
+  try { id = await editPost(getPrisma(), await poster(form), str(form, "post"), str(form, "body")); } catch (e) { return fail(`/forum/t/${id}`, e); }
+  redirect(`/forum/t/${id}`);
+}
+export async function forumDeleteAction(form: FormData) {
+  let to = `/forum/t/${str(form, "thread")}`;
+  try { const r = await deleteForumPost(getPrisma(), await poster(form), str(form, "post")); to = r.threadGone ? `/forum/${r.categorySlug}` : `/forum/t/${r.threadId}`; } catch (e) { return fail(to, e); }
+  redirect(to);
+}
+export async function forumModerateAction(form: FormData) {
+  const id = str(form, "thread");
+  try { await moderateThread(getPrisma(), await poster(form), id, str(form, "what") as "pin" | "unpin" | "lock" | "unlock"); } catch (e) { return fail(`/forum/t/${id}`, e); }
+  redirect(`/forum/t/${id}`);
+}
+export async function forumAdminAction(form: FormData) {
+  let msg = "Saved";
+  try {
+    const ctx = requireAdmin(await guard(form)), db = getPrisma(), a = actorOf(ctx), what = str(form, "what");
+    if (what === "enabled") await setForumEnabled(db, form.get("enabled") === "1", a);
+    else if (what === "defaults") msg = `Added ${await addDefaultCategories(db, a)} categories`;
+    else if (what === "delete") { await deleteForumCategory(db, str(form, "id"), a); msg = "Category deleted"; }
+    else await saveForumCategory(db, str(form, "id") || null, { slug: str(form, "slug"), name: str(form, "name"), description: str(form, "description"), position: Number(str(form, "position") || "0"), staffOnly: form.get("staffOnly") === "1" }, a);
+  } catch (e) { return fail("/admin/forum", e); }
+  revalidatePath("/forum");
+  redirect(flashUrl("/admin/forum", "ok", msg));
+}
+
+export async function audioSettingsAction(form: FormData) {
+  try {
+    const ctx = requireAdmin(await guard(form));
+    await setAudioEnabled(getPrisma(), str(form, "enabled") === "on", actorOf(ctx));
+    await setMinRank(getPrisma(), str(form, "minRank").trim() || "none", actorOf(ctx));
+  } catch (e) { return fail("/admin/audio", e); }
+  redirect(flashUrl("/admin/audio", "ok", "Saved"));
+}
+export async function themeAudioAction(form: FormData) {
+  try {
+    const ctx = requireAdmin(await guard(form));
+    const choice = str(form, "choice");
+    const kind = choice === "default" || choice === "off" || choice === "url" ? choice : "preset";
+    const value = kind === "url" ? str(form, "url") : kind === "preset" ? choice : "";
+    await setThemeAudio(getPrisma(), str(form, "theme"), kind, value, actorOf(ctx));
+  } catch (e) { return fail("/admin/audio", e); }
+  redirect(flashUrl("/admin/audio", "ok", "Saved"));
 }

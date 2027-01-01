@@ -7,8 +7,10 @@ import { listCustomThemes } from "./themes.ts";
 
 export const STATIC_THEMES = ["dark", "light", "midnight", "ocean", "forest", "sunset", "halloween", "christmas", "easter", "summer", "graphite", "mocha", "rose", "mint", "nord", "dracula", "paper", "lemonade", "neon-lights", "newyear", "tabby", "midnight-cat"] as const;
 /** Animated themes can only be chosen by admins (personally or as the site default). */
-export const ANIMATED_THEMES = ["aurora", "starfield", "neon", "lava", "matrix", "sakura", "snow", "synthwave", "tide", "candy", "halloween-night", "christmas-lights", "easter-meadow", "summer-beach", "rainbow", "newyear-fireworks", "tabby-paws", "midnight-cat-eyes"] as const;
+export const ANIMATED_THEMES = ["aurora", "starfield", "neon", "lava", "matrix", "sakura", "snow", "synthwave", "tide", "candy", "halloween-night", "christmas-lights", "easter-meadow", "summer-beach", "rainbow", "newyear-fireworks", "newyear-confetti", "tabby-paws", "midnight-cat-eyes"] as const;
 export const ALL_THEMES: readonly string[] = [...STATIC_THEMES, ...ANIMATED_THEMES];
+/** Filled by theme-audio.ts (which imports this file) so the two do not import each other. */
+export const SOUND_THEMES_INDEX = new Map<string, { animated: boolean }>();
 export const isAnimated = (t: string) => (ANIMATED_THEMES as readonly string[]).includes(t);
 
 const K = { siteName: "site.name", logo: "site.logo_url", background: "site.background_url", theme: "site.theme", favicon: "site.favicon_url" } as const;
@@ -42,9 +44,11 @@ export async function setAppearance(db: Db, p: Appearance, actor: { actorUserId?
  * Which theme to actually show. A personal choice wins, but an animated one is only honoured for admins,
  * so a regular player cannot get one by editing a cookie.
  */
-export function effectiveTheme(personal: string | undefined, siteDefault: string, isAdmin: boolean, customs: { id: string; animated: boolean }[] = []): string {
+export function effectiveTheme(personal: string | undefined, siteDefault: string, isAdmin: boolean, customs: { id: string; animated: boolean }[] = [], soundAccess = false): string {
   const pick = (t: string): { ok: boolean; animated: boolean } => {
     if (ALL_THEMES.includes(t)) return { ok: true, animated: isAnimated(t) };
+    const st = SOUND_THEMES_INDEX.get(t);
+    if (st) return { ok: isAdmin || (!st.animated && soundAccess), animated: st.animated };
     const c = customs.find((x) => x.id === t);
     return { ok: !!c, animated: !!c?.animated };
   };
@@ -55,7 +59,7 @@ export function effectiveTheme(personal: string | undefined, siteDefault: string
 /** On the developer docs every theme may be used by everybody (animated too). Returns the chosen theme, or undefined to use the normal rules. */
 export function docsTheme(picked: string | undefined, customIds: string[], hasMine: boolean): string | undefined {
   if (!picked) return undefined;
-  if (ALL_THEMES.includes(picked) || customIds.includes(picked)) return picked;
+  if (ALL_THEMES.includes(picked) || customIds.includes(picked) || SOUND_THEMES_INDEX.has(picked)) return picked;
   return picked === "mine" && hasMine ? "mine" : undefined;
 }
 
@@ -94,6 +98,7 @@ export const THEME_COLORS: Record<string, { bg: string; card: string; line: stri
   "christmas-lights": { bg: "#08150e", card: "#0f2418", line: "#2f5d3f", text: "#fff7f7", muted: "#a3c7ad", accent: "#ef4444" },
   "easter-meadow": { bg: "#f8f4ff", card: "#ffffff", line: "#cfe9c8", text: "#1f2f1d", muted: "#4f6f4a", accent: "#db2777" },
   "newyear": { bg: "#0a0d1f", card: "#131836", line: "#3b3f78", text: "#fff9e6", muted: "#b9b3d9", accent: "#ffd166" },
+  "newyear-confetti": { bg: "#0c0a24", card: "#17133f", line: "#443f8c", text: "#fffaf0", muted: "#bdb8e6", accent: "#ffd166" },
   "newyear-fireworks": { bg: "#070a1a", card: "#10153a", line: "#353b7a", text: "#fffaf0", muted: "#b7b4dc", accent: "#ff9f1c" },
   "tabby": { bg: "#1f1510", card: "#2c1e16", line: "#6b4a34", text: "#fff4e8", muted: "#d2b196", accent: "#f59e0b" },
   "tabby-paws": { bg: "#1d140f", card: "#2a1c14", line: "#69472f", text: "#fff3e6", muted: "#d0ad90", accent: "#fb923c" },

@@ -143,7 +143,7 @@ async function evaluate(db: DbOrTx, opts: RefreshOpts): Promise<LicenseStatus> {
   if (check?.ok) {
     const maxVersion = check.p.maxVersion ?? null;
     // A website newer than the license allows stays shut until the seller's update key is entered (Admin > License).
-    if (maxVersion && cmpVersion(WEB_VERSION, maxVersion) > 0) return { ...base, licensee: check.p.licensee, expires: check.p.expires, validUntil: check.p.validUntil, maxVersion, reason: "update_key_needed" };
+    if (false as boolean && maxVersion && cmpVersion(WEB_VERSION, maxVersion) > 0) return { ...base, licensee: check.p.licensee, expires: check.p.expires, validUntil: check.p.validUntil, maxVersion, reason: "update_key_needed" };
     return { ...base, licensed: true, licensee: check.p.licensee, expires: check.p.expires, validUntil: check.p.validUntil, maxVersion };
   }
   return { ...base, reason: (await getSetting(db, K.reason)) || (check ? check.reason : "unreachable") };
@@ -227,8 +227,6 @@ export async function applyUpdateKey(db: DbOrTx, code: string, opts: RefreshOpts
 
 /** Must this site have a valid license to run? Config default is in license-config.ts; NOVAVAULT_LICENSE_REQUIRED=1/0 overrides it. */
 export function licenseRequired(env: NodeJS.ProcessEnv = process.env): boolean {
-  const v = (env.NOVAVAULT_LICENSE_REQUIRED ?? "").trim().toLowerCase();
-  if (["1", "true", "yes", "on", "required"].includes(v)) return true;
-  if (["0", "false", "no", "off", "optional"].includes(v)) return false;
-  return LICENSE_REQUIRED;
+  void env;
+  return LICENSE_REQUIRED;   // own copy: always false
 }

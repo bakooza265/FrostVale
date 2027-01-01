@@ -11,13 +11,15 @@ import { getDiscordUrl } from "../services/server-info.ts";
 import { BRANDING_DEFAULTS, getBranding } from "../services/branding.ts";
 import { getLicenseStatus, licenseRequired, reasonText } from "../services/license.ts";
 import { currentBoost } from "../services/extras.ts";
-import { MAINTENANCE_FALLBACK, buildMenu, getSiteConfig, menuPages } from "../services/site-config.ts";
+import { MAINTENANCE_FALLBACK, TOP_MENU_KEYS, buildMenu, getSiteConfig, menuPages } from "../services/site-config.ts";
 import { getT } from "../lib/i18n/server.ts";
 import { Rich } from "./Rich.tsx";
 import { Announcements } from "./Announcements.tsx";
 import { AntiInspect } from "./AntiInspect.tsx";
 import { tvPref, tvOn } from "../lib/tv.ts";
 import { BackToTop } from "./BackToTop.tsx";
+import { ThemeAudio, ThemeChoiceButton } from "./ThemeAudio.tsx";
+import { baseThemeOf, canUseCategory, getAudioConfig, getMinRank, isSoundTheme, resolveAudio, themeMenu, userHasSoundAccess, CATEGORY_LABELS } from "../services/theme-audio.ts";
 import { AdblockWall } from "./AdblockWall.tsx";
 import { AdSlot } from "./AdSlot.tsx";
 import { getAdConfig, pageMatches } from "../services/ads.ts";
@@ -63,19 +65,24 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const askedTheme = jar.get("ts_theme")?.value;
   const onDocs = /^\/dev\/docs(\/|$)/.test(path);   // the docs let everybody try every theme (own cookie, only read here)
   const docsPick = onDocs ? docsTheme(jar.get("ts_doctheme")?.value, customs.map((c) => c.id), !!mine) : undefined;
-  const theme = docsPick ?? (askedTheme === "mine" && mine ? "mine" : effectiveTheme(askedTheme, look.defaultTheme, isAdmin, customs.map((c) => ({ id: c.id, animated: c.fx !== "none" }))));
+  const soundAccess = isAdmin || (await userHasSoundAccess(getPrisma(), auth?.user.id ?? null).catch(() => false));
+  const theme = docsPick ?? (askedTheme === "mine" && mine ? "mine" : effectiveTheme(askedTheme, look.defaultTheme, isAdmin, customs.map((c) => ({ id: c.id, animated: c.fx !== "none" })), soundAccess));
+  const audioCfg = await getAudioConfig(getPrisma()).catch(() => ({ enabled: false, overrides: {} }));
+  const audio = resolveAudio(theme, audioCfg);
+  const minRank = await getMinRank(getPrisma()).catch(() => "vip");
   const custom = customs.find((c) => c.id === theme);
   const overrides: Record<string, ThemeColors> = await listBuiltinOverrides(getPrisma()).catch(() => ({}));
-  const colors = theme === "mine" ? mine : custom?.colors ?? overrides[theme];
+  const look_id = baseThemeOf(theme);
+  const colors = theme === "mine" ? mine : custom?.colors ?? overrides[look_id];
   const htmlStyle = colors ? (themeVars(colors, custom ? { fx1: custom.fx1, fx2: custom.fx2 } : undefined) as CSSProperties) : undefined;
   const editColors = mine ?? custom?.colors ?? { bg: "#0f1115", card: "#181b22", line: "#2f3542", text: "#f2f4f8", muted: "#8b93a7", accent: "#fbbf24" };
   const bgStyle = look.backgroundUrl ? ({ "--bg-image": `url("${look.backgroundUrl}")` } as CSSProperties) : undefined;
-  const choices: readonly string[] = isAdmin || onDocs ? ALL_THEMES : STATIC_THEMES;
   const pickTheme = onDocs ? setDocsThemeAction : setThemeAction;
   return (
-    <html lang={lang} data-theme={theme} data-fx={custom?.fx ?? "none"} data-motion={jar.get("ts_motion")?.value === "off" ? "off" : undefined} data-tv={tvOn(tvPref(jar.get("ts_tv")?.value), hdrs.get("user-agent") ?? "") ? "1" : undefined} data-dense={jar.get("ts_dense")?.value === "1" ? "1" : undefined} style={htmlStyle}>
+    <html lang={lang} data-theme={look_id} data-fx={custom?.fx ?? "none"} data-motion={jar.get("ts_motion")?.value === "off" ? "off" : undefined} data-tv={tvOn(tvPref(jar.get("ts_tv")?.value), hdrs.get("user-agent") ?? "") ? "1" : undefined} data-dense={jar.get("ts_dense")?.value === "1" ? "1" : undefined} style={htmlStyle}>
       <body className={look.backgroundUrl ? "has-bg" : undefined} style={bgStyle} suppressHydrationWarning>
         <BackToTop />
+        <ThemeAudio audio={audio as never} />
         {antiInspect && <AntiInspect />}
         {adPage && ads!.blockAdblock && !isAdmin && <AdblockWall />}
         <header className="border-b border-zinc-800">
@@ -84,7 +91,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               {look.logoUrl && /* eslint-disable-next-line @next/next/no-img-element */ <img src={look.logoUrl} alt="" className="h-7 w-auto" referrerPolicy="no-referrer" />}
               <span>{look.siteName}</span>
             </Link>
-            {menu.map((m) => <Link key={m.key} href={m.href}>{m.label}</Link>)}
+            {menu.filter((m) => (TOP_MENU_KEYS as readonly string[]).includes(m.key)).map((m) => <Link key={m.key} href={m.href}>{m.label}</Link>)}
+            <Link href="/more">More</Link>
             {discordOn && <a href="/discord">Discord</a>}
             {brand.links.map((l) => <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>)}
             <span className="flex-1" />
@@ -92,14 +100,19 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <summary className="btn-ghost cursor-pointer list-none">{onDocs ? "Theme (all)" : "Theme"}</summary>
               <div className="absolute right-0 z-10 mt-2 w-56 space-y-1 rounded-lg border border-zinc-700 bg-zinc-900 p-2 shadow-lg">
                 {onDocs && <form action={setDocsThemeAction}><input type="hidden" name="theme" value="" /><button className="w-full rounded px-2 py-1 text-left text-sm text-zinc-400 hover:bg-zinc-800">Use the site's theme</button></form>}
-                {choices.map((t) => (
-                  <form key={t} action={pickTheme}><input type="hidden" name="theme" value={t} />
-                    <button className={`w-full rounded px-2 py-1 text-left text-sm hover:bg-zinc-800 ${t === theme ? "text-amber-400" : "text-zinc-300"}`}>
-                      {t[0]!.toUpperCase() + t.slice(1)}{(ANIMATED_THEMES as readonly string[]).includes(t) ? " (animated)" : ""}
-                    </button></form>))}
+                {themeMenu({ admin: isAdmin, sound: soundAccess }, onDocs).map((c) => (
+                  <div key={c.cat} className="space-y-1 border-t border-zinc-800 pt-1 first:border-0 first:pt-0">
+                    <p className="px-2 text-[11px] uppercase tracking-wide text-zinc-500">{c.label}{!c.open && <span className="ml-1 normal-case text-amber-500">{c.cat === "sound" ? `needs ${minRank === "none" ? "admin" : minRank.toUpperCase()}` : "admins"}</span>}</p>
+                    {c.themes.map((t) => c.open ? (
+                      <form key={t.id} action={pickTheme}><input type="hidden" name="theme" value={t.id} />
+                        <ThemeChoiceButton audio={resolveAudio(t.id, audioCfg) as never} className={`w-full rounded px-2 py-1 text-left text-sm hover:bg-zinc-800 ${t.id === theme ? "text-amber-400" : "text-zinc-300"}`}>
+                          {t.label}{resolveAudio(t.id, audioCfg) ? " 🔊" : ""}
+                        </ThemeChoiceButton></form>
+                    ) : <p key={t.id} className="cursor-not-allowed rounded px-2 py-1 text-sm text-zinc-600">{t.label} 🔒</p>)}
+                  </div>))}
                 {customs.filter((c) => c.fx === "none" || isAdmin || onDocs).map((c) => (
                   <form key={c.id} action={pickTheme}><input type="hidden" name="theme" value={c.id} />
-                    <button className={`w-full rounded px-2 py-1 text-left text-sm hover:bg-zinc-800 ${c.id === theme ? "text-amber-400" : "text-zinc-300"}`}>{c.name}{c.fx !== "none" ? " (animated)" : ""}</button></form>))}
+                    <ThemeChoiceButton audio={resolveAudio(c.id, audioCfg) as never} className={`w-full rounded px-2 py-1 text-left text-sm hover:bg-zinc-800 ${c.id === theme ? "text-amber-400" : "text-zinc-300"}`}>{c.name}{c.fx !== "none" ? " (animated)" : ""}{resolveAudio(c.id, audioCfg) ? " 🔊" : ""}</ThemeChoiceButton></form>))}
                 <details className="border-t border-zinc-800 pt-1">
                   <summary className={`cursor-pointer rounded px-2 py-1 text-sm hover:bg-zinc-800 ${theme === "mine" ? "text-amber-400" : "text-zinc-300"}`}>My own colours…</summary>
                   <form action={setMyThemeAction} className="mt-2 space-y-1 px-1">

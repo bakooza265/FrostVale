@@ -1,9 +1,9 @@
 {
   "name": "novavault-web",
-  "version": "5.47.0",
+  "version": "5.51.0",
   "scripts": {
-    "postinstall": "prisma generate",
-    "db:generate": "prisma generate",
+    "postinstall": "prisma generate && node scripts/fix-generated.mjs",
+    "db:generate": "prisma generate && node scripts/fix-generated.mjs",
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "prisma db seed",
@@ -13,7 +13,7 @@
     "admin:promote": "tsx scripts/promote-admin.ts",
     "admin:register": "tsx scripts/admin-register.ts",
     "dev": "next dev",
-    "build": "prisma generate && node scripts/migrate-on-build.mjs && next build",
+    "build": "prisma generate && node scripts/fix-generated.mjs && node scripts/migrate-on-build.mjs && next build",
     "start": "next start",
     "prebuild": "node scripts/check-files.mjs"
   },

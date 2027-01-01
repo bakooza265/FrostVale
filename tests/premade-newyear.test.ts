@@ -33,9 +33,9 @@ describe("premade shop packs", () => {
 
 describe("new year themes and anti inspect", () => {
   it("newyear is still, newyear-fireworks is animated, both readable, both have CSS", async () => {
-    expect(STATIC_THEMES).toContain("newyear"); expect(ANIMATED_THEMES).toContain("newyear-fireworks");
+    expect(STATIC_THEMES).toContain("newyear"); expect(ANIMATED_THEMES).toContain("newyear-fireworks"); expect(ANIMATED_THEMES).toContain("newyear-confetti");
     const css = (await import("node:fs")).readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
-    for (const n of ["newyear", "newyear-fireworks"]) {
+    for (const n of ["newyear", "newyear-fireworks", "newyear-confetti"]) {
       expect(ALL_THEMES).toContain(n); expect(css).toContain(`[data-theme="${n}"]`);
       expect(contrast(THEME_COLORS[n]!.text, THEME_COLORS[n]!.bg)).toBeGreaterThan(7);
     }

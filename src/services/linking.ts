@@ -7,7 +7,8 @@ import { isValidMcUsername } from "./accounts.ts";
 
 export type ConfirmOutcome =
   | { kind: "LINKED"; displayName: string; accountType: "PREMIUM" | "OFFLINE"; note?: string }
-  | { kind: "RESET_CONFIRMED"; displayName: string };
+  | { kind: "RESET_CONFIRMED"; displayName: string }
+  | { kind: "DELETE_CONFIRMED"; displayName: string };
 
 const INVALID = "That code is invalid or has expired";
 
@@ -76,12 +77,12 @@ export async function confirmInGame(
       return { kind: "LINKED", displayName: user.displayName, accountType, ...(note ? { note } : {}) };
     }
 
-    // RESET: must be the very Minecraft account that is linked to this website account.
+    // RESET and DELETE: must be the very Minecraft account that is linked to this website account.
     const linked = await tx.minecraftAccount.findUnique({ where: { userId: user.id } });
     if (!linked || linked.mcUuid !== mcUuid) {
       throw new AppError("FORBIDDEN", "This reset was requested for a different Minecraft account");
     }
     if (!row.consumedAt) await tx.linkCode.update({ where: { id: row.id }, data: { consumedAt: now } });
-    return { kind: "RESET_CONFIRMED", displayName: user.displayName };
+    return { kind: row.purpose === "DELETE" ? "DELETE_CONFIRMED" : "RESET_CONFIRMED", displayName: user.displayName };
   });
 }

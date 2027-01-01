@@ -112,6 +112,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             </ul>
           </section>)}
       </>)}
-    </div>
+      <p className="pt-4 text-sm"><Link href="/settings/delete" className="text-red-400">Delete my account</Link></p>
+</div>
   );
 }

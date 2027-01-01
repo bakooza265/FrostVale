@@ -28,6 +28,7 @@ export default async function Events({ searchParams }: { searchParams: Promise<{
       <Intro text={texts.eventsIntro} />
       <p className="text-zinc-400">Limited-time events (Halloween, Christmas, Easter...) have their own currency. Find an event voucher in the game, type <code className="rounded bg-zinc-800 px-1">/redeem CODE</code> or paste it below, then spend it on event items in the <Link href="/shop">Shop</Link> before the event ends.</p>
       <Notice error={e} ok={ok} />
+      <p className="text-sm"><Link href="/giveaways">Giveaways →</Link> <Link href="/pass" className="ml-3">Reward pass →</Link> <Link href="/advent" className="ml-3">Advent calendar →</Link></p>
       {events.length === 0 && <p className="text-zinc-400">No event is running right now. Check back soon!</p>}
       <div className="grid gap-3 sm:grid-cols-2">
         {events.map((ev) => (

@@ -10,7 +10,7 @@ const actor = { actorLabel: "web:Boss" };
 
 describe("site templates", () => {
   it("there are the plain one, Arrow Blitz x MC, Sky Dash Gens and five more, and their themes exist", () => {
-    expect(TEMPLATES.map((x) => x.id)).toEqual(["default", "arrow-blitz", "sky-dash", "survival", "pvp-arena", "skyblock", "cozy-town", "donut-smp", "frostvale-ffa", "spawner-shop"]);
+    expect(TEMPLATES.map((x) => x.id)).toEqual(["default", "arrow-blitz", "sky-dash", "survival", "pvp-arena", "skyblock", "cozy-town", "donut-smp", "frostvale-ffa", "spawner-shop", "crystal-smp"]);
     for (const x of TEMPLATES) { expect(ALL_THEMES).toContain(x.theme); expect(x.steps).toHaveLength(3); expect(x.words).toHaveLength(3); }
     expect(templateById("nonsense").id).toBe("default");
   });

@@ -12,7 +12,7 @@ CREATE UNIQUE INDEX "linked_accounts_provider_external_id_key" ON "linked_accoun
 CREATE UNIQUE INDEX "linked_accounts_user_id_provider_key" ON "linked_accounts"("user_id", "provider");
 ALTER TABLE "linked_accounts" ADD CONSTRAINT "linked_accounts_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- keep every Discord link made with 6.47.0
+-- keep every Discord link made with 6.51.0
 INSERT INTO "linked_accounts" ("user_id", "provider", "external_id", "name", "linked_at")
 SELECT "id", 'discord', "discord_id", COALESCE("discord_name", "discord_id"), COALESCE("discord_linked_at", CURRENT_TIMESTAMP) FROM "users" WHERE "discord_id" IS NOT NULL;
 

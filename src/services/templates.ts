@@ -96,6 +96,13 @@ export const TEMPLATES: SiteTemplate[] = [
     coin: "S", primary: "Start farming", secondary: "Browse spawners",
     steps: [["Play", "Join the server and play. Every {every} of real playtime pays 1 token."], ["Earn", "Tokens land in your account on their own. Link your Minecraft name on the site so they find you."], ["Spawn", "Trade tokens for spawners, set up your grinder and climb the leaderboard."]],
   },
+  {
+    id: "crystal-smp", label: "Crystal SMP", about: "For Crystal SMP: a calm survival server with a crystal-purple look.", siteName: "Crystal SMP", theme: "dracula",
+    eyebrow: "Crystal SMP", words: ["Play.", "Shine.", "Collect."],
+    tagline: "Play on Crystal SMP and earn 1 token for every {every} you play (AFK time does not count). Spend tokens on crate keys, ranks and cosmetics. Tokens have no real-money value.",
+    coin: "C", primary: "Start playing", secondary: "Open the shop",
+    steps: [["Play", "Join Crystal SMP and play. Every {every} of real playtime pays 1 token."], ["Collect", "Tokens land in your account on their own. Link your Minecraft name on the site so they find you."], ["Shine", "Trade tokens for keys, ranks and cosmetics and show them off."]],
+  },
 ];
 
 const KEY = "site.template";

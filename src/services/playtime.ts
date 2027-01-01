@@ -1,3 +1,4 @@
+import { awardStars, getPassConfig } from "./pass.ts";
 import type { Db } from "../lib/db.ts";
 import { AppError } from "../lib/errors.ts";
 import { applyLocked, assertWholeAmount, lockBalance } from "./tokens.ts";
@@ -135,6 +136,12 @@ export async function recordPlaytime(db: Db, p: PlaytimeSubmission): Promise<Pla
         balance,
       );
       newBalance = res.balance;
+    }
+    // Reward stars: one award per full hour of total playtime (each hour number is paid once, ever).
+    const pc = await getPassConfig(tx);
+    if (pc.enabled && pc.starsHour > 0) {
+      const from = Math.floor(account.playtimeTotalSeconds / 3600), to = Math.min(Math.floor(total / 3600), from + 30);
+      for (let h = from + 1; h <= to; h++) await awardStars(tx, { mcAccountId: p.mcAccountId, amount: pc.starsHour, source: "playtime", key: `star:play:${p.mcAccountId}:${h}`, reason: `${h} hours played` }, pc);
     }
     return { replayed: false, tokensAwarded: tokens, balance: newBalance, carrySeconds: carry, totalSeconds: total };
   });

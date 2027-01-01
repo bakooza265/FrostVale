@@ -1,3 +1,4 @@
+import { activeBan, banMessage } from "./bans.ts";
 import { REGISTRATION_CLOSED_FALLBACK, getSiteGeneral } from "./site-config.ts";
 import type { Db, Tx } from "../lib/db.ts";
 import { isUniqueViolation } from "../lib/db.ts";
@@ -53,6 +54,7 @@ export async function registerUser(db: Db, input: unknown, ctx: Ctx = {}): Promi
 
   const passwordHash = await hashPassword(data.password);
   const lower = data.minecraftUsername.toLowerCase();
+  if (await activeBan(db, lower, now)) throw new AppError("FORBIDDEN", "That Minecraft name is banned from this site");
   const taken = new AppError("VALIDATION", "That Minecraft username is already registered", {
     fields: { minecraftUsername: "That Minecraft username is already registered" },
   });
@@ -128,6 +130,8 @@ export async function login(
     throw new AppError("UNAUTHORIZED", GENERIC_LOGIN_ERROR);
   }
 
+  const ban = await activeBan(db, user.minecraftUsernameLower, now);
+  if (ban) throw new AppError("FORBIDDEN", banMessage(ban));   // only shown after the right password, so it reveals nothing to strangers
   const updated = await db.user.update({
     where: { id: user.id },
     data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: now },

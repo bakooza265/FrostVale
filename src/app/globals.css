@@ -370,6 +370,18 @@ dialog.quick:not([open]) { display: none; }
 @keyframes ny-confetti { from { background-position: 0 -200px; } to { background-position: 60px 0; } }
 @media (prefers-reduced-motion: reduce) { [data-theme="newyear-fireworks"] body::before, [data-theme="newyear-fireworks"] body::after { animation: none !important; } }
 
+/* ---- New Year confetti (animated): gold and pink confetti drifting down over deep violet ---- */
+[data-theme="newyear-confetti"] { --z950:#0c0a24; --z900:#17133f; --z800:#221c58; --z700:#443f8c; --z500:#8f8ac4; --z400:#bdb8e6; --z300:#e0dcf6; --z100:#fffaf0; --a300:#ffe29a; --a400:#ffd166; --a500:#f4b400; }
+[data-theme="newyear-confetti"] body::before, [data-theme="newyear-confetti"] body::after { content: ""; position: fixed; inset: -200px 0 0 0; z-index: -1; pointer-events: none; }
+[data-theme="newyear-confetti"] body::before {
+  background-image: radial-gradient(4px 8px at 20px 30px, #ffd166, transparent), radial-gradient(4px 8px at 110px 90px, #f472b6, transparent), radial-gradient(4px 8px at 200px 20px, #67e8f9, transparent), radial-gradient(4px 8px at 280px 140px, #a78bfa, transparent), radial-gradient(4px 8px at 60px 170px, #fff, transparent);
+  background-size: 320px 220px; animation: ny-fall 14s linear infinite; opacity: .85; }
+[data-theme="newyear-confetti"] body::after {
+  background-image: radial-gradient(3px 6px at 70px 60px, #fb923c, transparent), radial-gradient(3px 6px at 160px 130px, #34d399, transparent), radial-gradient(3px 6px at 250px 40px, #ffd166, transparent), radial-gradient(3px 6px at 30px 150px, #f472b6, transparent);
+  background-size: 260px 190px; animation: ny-fall 9s linear infinite; opacity: .7; }
+@keyframes ny-fall { from { transform: translateY(0); } to { transform: translateY(200px); } }
+@media (prefers-reduced-motion: reduce) { [data-theme="newyear-confetti"] body::before, [data-theme="newyear-confetti"] body::after { animation: none !important; } }
+
 /* anti inspect (only present when the admin switched it on): blur the page while the developer tools are docked open */
 html[data-inspect="1"] body > * { filter: blur(14px); pointer-events: none; user-select: none; }
 html[data-inspect="1"] body::after { content: "Close the developer tools to continue"; position: fixed; inset: 0; display: grid; place-items: center; z-index: 9999; color: #fff; background: rgba(0,0,0,.55); font: 600 1.1rem system-ui, sans-serif; text-align: center; padding: 2rem; }
@@ -484,3 +496,10 @@ html[data-tv="1"] .to-top, html[data-tv="1"] [data-ad-slot] { display: none; }
 html[data-tv="1"] body::before, html[data-tv="1"] body::after { animation: none !important; }
 html[data-tv="1"] .pe-fx::before, html[data-tv="1"] .pe-fx::after, html[data-tv="1"] .pe-frame, html[data-tv="1"] [class*="pe-name-"], html[data-tv="1"] main { animation: none !important; }
 html[data-tv="1"] header nav { gap: 1rem; flex-wrap: wrap; }
+
+/* Theme sound button (bottom left) */
+.theme-audio { position: fixed; left: 14px; bottom: 14px; z-index: 40; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 999px; background: var(--z900); border: 1px solid var(--z700); color: var(--z100); font-size: 12px; }
+.theme-audio button { background: none; border: 0; cursor: pointer; font-size: 16px; line-height: 1; color: inherit; }
+.theme-audio input[type=range] { width: 80px; accent-color: var(--a400); }
+.theme-audio-note { color: var(--z400); }
+@media (max-width: 480px) { .theme-audio input[type=range] { width: 56px; } .theme-audio-note { display: none; } }

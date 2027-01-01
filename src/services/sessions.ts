@@ -1,3 +1,4 @@
+import { activeBan } from "./bans.ts";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Db } from "../lib/db.ts";
 import { AppError } from "../lib/errors.ts";
@@ -56,6 +57,7 @@ export async function validateSession(db: Db, sessionToken: string | undefined |
   if (s.revokedAt || s.expiresAt <= now) return null;
   if (now.getTime() - s.createdAt.getTime() > SESSION_ABSOLUTE_MS) return null;
   if (user.status === "DISABLED") return null;
+  if (await activeBan(db, user.minecraftUsernameLower, now)) return null;
 
   if (now.getTime() - s.lastSeenAt.getTime() > TOUCH_INTERVAL_MS) {
     const absoluteEnd = s.createdAt.getTime() + SESSION_ABSOLUTE_MS;

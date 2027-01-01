@@ -11,6 +11,8 @@ type Actor = { actorUserId?: string | null; actorLabel?: string | null };
 /** Keys of the built-in menu entries, in their default order. */
 export const MENU_KEYS = ["shop", "vote", "events", "news", "profiles", "profile-shop"] as const;
 export type MenuKey = (typeof MENU_KEYS)[number];
+/** The top bar shows only these; everything else is listed on the More page. */
+export const TOP_MENU_KEYS = ["shop", "vote", "events", "profiles"] as const;
 export const MENU_DEFAULTS: Record<MenuKey, { label: string; href: string }> = {
   shop: { label: "Shop", href: "/shop" }, vote: { label: "Vote", href: "/vote" }, events: { label: "Events", href: "/events" },
   news: { label: "News", href: "/news" }, profiles: { label: "Profiles", href: "/profiles" }, "profile-shop": { label: "Profile shop", href: "/profile-shop" },

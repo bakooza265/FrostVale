@@ -1,3 +1,4 @@
+import { awardStars, getPassConfig } from "./pass.ts";
 import type { Db, DbOrTx } from "../lib/db.ts";
 import { writeAudit } from "../lib/audit.ts";
 import { AppError } from "../lib/errors.ts";
@@ -120,6 +121,8 @@ export async function claimDaily(db: Db, p: { mcAccountId: string; now?: Date })
       create: { mcAccountId: p.mcAccountId, lastDay: today, streak, totalClaims: 1 },
       update: { lastDay: today, streak, totalClaims: { increment: 1 }, updatedAt: now },
     });
+    const pc = await getPassConfig(tx);
+    await awardStars(tx, { mcAccountId: p.mcAccountId, amount: pc.starsDaily + (streak % 7 === 0 ? pc.starsStreak7 : 0), source: "daily", key: `star:daily:${p.mcAccountId}:${today}`, reason: `Daily reward, day ${streak}` }, pc);
     return { claimed: true, reward, streak, balance: newBalance, nextInSeconds: untilReset };
   });
 }

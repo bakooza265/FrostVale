@@ -18,7 +18,7 @@ export default async function News({ searchParams }: { searchParams: Promise<{ k
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{texts.newsTitle}</h1>
       <Intro text={texts.newsIntro} />
-      <div className="flex gap-2">{TABS.map(([v, label]) => <Link key={v} href={v ? `/news?kind=${v}` : "/news"} className={`rounded-lg px-3 py-1 text-sm ${k === v ? "bg-zinc-800 text-zinc-100" : "text-zinc-400 hover:bg-zinc-900"}`}>{label}</Link>)}</div>
+      <div className="flex gap-2">{TABS.map(([v, label]) => <Link key={v} href={v ? `/news?kind=${v}` : "/news"} className={`rounded-lg px-3 py-1 text-sm ${k === v ? "bg-zinc-800 text-zinc-100" : "text-zinc-400 hover:bg-zinc-900"}`}>{label}</Link>)}<Link href="/clips" className="rounded-lg px-3 py-1 text-sm text-zinc-400 hover:bg-zinc-900">Clips</Link></div>
       {posts === null ? <p className="text-sm text-zinc-400">News is not available right now.</p>
         : posts.length === 0 ? <p className="text-sm text-zinc-400">Nothing here yet.</p>
         : posts.map((p) => (

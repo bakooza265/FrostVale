@@ -1,3 +1,4 @@
+import { awardStars, getPassConfig } from "./pass.ts";
 import type { Db } from "../lib/db.ts";
 import { AppError } from "../lib/errors.ts";
 import { applyLocked, lockBalance } from "./tokens.ts";
@@ -132,6 +133,7 @@ export async function recordVote(db: Db, p: VoteInput): Promise<VoteResult> {
         const r = await applyLocked(tx, { mcAccountId: p.mcAccountId, amount: cfg.tokens, type: "VOTE", idempotencyKey: `vote-tx-${p.idempotencyKey}`, reason: `Vote on ${service}` }, balance);
         awarded = cfg.tokens;
         newBalance = r.balance;
+        await awardStars(tx, { mcAccountId: p.mcAccountId, amount: (await getPassConfig(tx)).starsVote, source: "vote", key: `star:vote:${p.idempotencyKey}`, reason: `Vote on ${service}` });
       }
     }
     await tx.voteRecord.create({ data: { mcAccountId: p.mcAccountId, serviceName: service, idempotencyKey: p.idempotencyKey, tokensAwarded: awarded, createdAt: now } });
