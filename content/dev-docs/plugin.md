@@ -7,12 +7,12 @@ Target: Paper API 1.21.7 (runs on newer Paper servers such as 26.3), Java 25.
 **Maven**
 
     cd plugin
-    mvn package              # -> target/NovaVault-6.51.0.jar
+    mvn package              # -> target/NovaVault-6.53.1.jar
 
 **Gradle** (needs JDK 25; Gradle 9+)
 
     cd plugin
-    gradle build             # -> build/libs/NovaVault-6.51.0.jar
+    gradle build             # -> build/libs/NovaVault-6.53.1.jar
 
 Both fetch `paper-api` 1.21.7 from `https://repo.papermc.io/repository/maven-public/`.
 To use another Paper API version, change `paper.api.version` in `pom.xml` or `paperApiVersion` in `gradle.properties`

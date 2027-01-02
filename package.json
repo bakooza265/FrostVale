@@ -1,6 +1,6 @@
 {
   "name": "novavault-web",
-  "version": "5.51.0",
+  "version": "5.53.1",
   "scripts": {
     "postinstall": "prisma generate && node scripts/fix-generated.mjs",
     "db:generate": "prisma generate && node scripts/fix-generated.mjs",

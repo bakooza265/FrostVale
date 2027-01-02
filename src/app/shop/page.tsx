@@ -41,7 +41,7 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ e
   const shop: ShopCategory[] = categories.map((c) => ({
     id: c.id, name: c.name,
     products: c.products.map((p) => ({
-      id: p.id, name: p.name, description: p.description, lore: p.lore, price: p.price, currency: p.currency, imageUrl: p.imageUrl, rankName: p.rankName,
+      id: p.id, name: p.name, description: p.description, lore: p.lore, price: p.price, currency: p.currency, priceFormat: p.priceFormat, imageUrl: p.imageUrl, rankName: p.rankName,
       eventName: p.event && !isP2wSlug(p.event.slug) ? p.event.name : null, eventEnds: p.event && !isP2wSlug(p.event.slug) ? p.event.endsAt.toISOString().slice(0, 16).replace("T", " ") : null,
       stockRemaining: p.stockRemaining, have: balance === null ? null : p.event ? (eventBal.get(p.event.slug) ?? 0) : balance, idem: randomUUID(),
     })),

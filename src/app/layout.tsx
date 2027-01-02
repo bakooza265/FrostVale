@@ -101,15 +101,15 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <div className="absolute right-0 z-10 mt-2 w-56 space-y-1 rounded-lg border border-zinc-700 bg-zinc-900 p-2 shadow-lg">
                 {onDocs && <form action={setDocsThemeAction}><input type="hidden" name="theme" value="" /><button className="w-full rounded px-2 py-1 text-left text-sm text-zinc-400 hover:bg-zinc-800">Use the site's theme</button></form>}
                 {themeMenu({ admin: isAdmin, sound: soundAccess }, onDocs).map((c) => (
-                  <div key={c.cat} className="space-y-1 border-t border-zinc-800 pt-1 first:border-0 first:pt-0">
-                    <p className="px-2 text-[11px] uppercase tracking-wide text-zinc-500">{c.label}{!c.open && <span className="ml-1 normal-case text-amber-500">{c.cat === "sound" ? `needs ${minRank === "none" ? "admin" : minRank.toUpperCase()}` : "admins"}</span>}</p>
+                  <details key={c.cat} open={c.themes.some((t) => t.id === theme) || c.cat === "standard"} className="space-y-1 border-t border-zinc-800 pt-1 first:border-0 first:pt-0">
+                    <summary className="cursor-pointer select-none px-2 text-[11px] uppercase tracking-wide text-zinc-500 hover:text-zinc-300">{c.label} <span className="normal-case text-zinc-600">({c.themes.length})</span>{!c.open && <span className="ml-1 normal-case text-amber-500">{c.cat === "sound" ? `needs ${minRank === "none" ? "admin" : minRank.toUpperCase()}` : "admins"}</span>}</summary>
                     {c.themes.map((t) => c.open ? (
                       <form key={t.id} action={pickTheme}><input type="hidden" name="theme" value={t.id} />
                         <ThemeChoiceButton audio={resolveAudio(t.id, audioCfg) as never} className={`w-full rounded px-2 py-1 text-left text-sm hover:bg-zinc-800 ${t.id === theme ? "text-amber-400" : "text-zinc-300"}`}>
                           {t.label}{resolveAudio(t.id, audioCfg) ? " 🔊" : ""}
                         </ThemeChoiceButton></form>
                     ) : <p key={t.id} className="cursor-not-allowed rounded px-2 py-1 text-sm text-zinc-600">{t.label} 🔒</p>)}
-                  </div>))}
+                  </details>))}
                 {customs.filter((c) => c.fx === "none" || isAdmin || onDocs).map((c) => (
                   <form key={c.id} action={pickTheme}><input type="hidden" name="theme" value={c.id} />
                     <ThemeChoiceButton audio={resolveAudio(c.id, audioCfg) as never} className={`w-full rounded px-2 py-1 text-left text-sm hover:bg-zinc-800 ${c.id === theme ? "text-amber-400" : "text-zinc-300"}`}>{c.name}{c.fx !== "none" ? " (animated)" : ""}{resolveAudio(c.id, audioCfg) ? " 🔊" : ""}</ThemeChoiceButton></form>))}

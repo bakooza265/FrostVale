@@ -1,3 +1,4 @@
+import { PageLinks } from "../../Pager.tsx";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPrisma } from "../../../lib/db.ts";
@@ -34,7 +35,7 @@ export default async function Category({ params, searchParams }: { params: Promi
             <p className="text-xs text-zinc-500">by {t.authorName} · {t.postCount - 1} repl{t.postCount === 2 ? "y" : "ies"} · last {when(t.lastPostAt)}</p>
           </Link>))}
       </div>
-      {r.pages > 1 && <p className="flex gap-3 text-sm">{r.page > 1 && <Link href={`/forum/${slug}?page=${r.page - 1}`}>← Newer</Link>}<span className="text-zinc-500">Page {r.page} of {r.pages}</span>{r.page < r.pages && <Link href={`/forum/${slug}?page=${r.page + 1}`}>Older →</Link>}</p>}
+      <PageLinks page={r.page} pages={r.pages} href={(n) => `/forum/${slug}?page=${n}`} />
       {canStart ? (
         <form action={forumThreadAction} className="card space-y-3"><input type="hidden" name="_csrf" value={csrf} /><input type="hidden" name="category" value={slug} />
           <h2 className="font-semibold">New thread</h2>

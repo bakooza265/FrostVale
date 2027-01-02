@@ -31,9 +31,9 @@ export default async function AdminAudio({ searchParams }: { searchParams: Promi
       <p className="text-sm text-zinc-400">Sound themes play a quiet looping background sound. Admins can use all of them; other players need the minimum rank below. Anyone can mute with the small speaker button.</p>
       <form action={audioSettingsAction} className="card grid gap-3 sm:grid-cols-3">{hidden}
         <div><label className="label">Theme sound</label><select name="enabled" className="input" defaultValue={cfg.enabled ? "on" : "off"}><option value="on">On</option><option value="off">Off for everyone</option></select></div>
-        <div><label className="label">Minimum rank for sound themes</label><input name="minRank" className="input" defaultValue={minRank} maxLength={32} /><p className="mt-1 text-xs text-zinc-500">Default vip. Type none for admins only.</p></div>
+        <div><label className="label">Minimum rank for sound themes (a website rank, by its priority)</label><input name="minRank" className="input" defaultValue={minRank} maxLength={32} /><p className="mt-1 text-xs text-zinc-500">Default vip. Type none for admins only.</p></div>
         <div className="flex items-end"><button className="btn">Save</button></div>
-        {minRank !== "none" && prio === null && <p className="sm:col-span-3 text-sm text-amber-400">There is no rank called “{minRank}” yet, so right now only admins get sound themes. Create it under Ranks.</p>}
+        {minRank !== "none" && prio === null && <p className="sm:col-span-3 text-sm text-amber-400">There is no rank called “{minRank}” yet, so right now only admins get sound themes. Create it under Web ranks (or Ranks).</p>}
       </form>
       <div className="space-y-2">
         {themes.map((t) => {

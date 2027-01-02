@@ -740,7 +740,7 @@ export async function saveProductAction(form: FormData) {
     await saveProduct(getPrisma(), {
       id: str(form, "id") || undefined, categoryId: str(form, "categoryId"), name: str(form, "name"), description: str(form, "description"),
       imageUrl: await pictureFrom(form, "imageFile", "imageUrl", ctx), rankName: str(form, "rankName"), eventSlug: str(form, "eventSlug"), cosmeticOnly: form.get("cosmeticOnly") === "on", price: str(form, "price"), type: str(form, "type") || "ITEM", iconMaterial: str(form, "iconMaterial"),
-      lore: str(form, "lore"), commands: str(form, "commands"), stockLimit: str(form, "stockLimit"), perPlayerLimit: str(form, "perPlayerLimit"),
+      lore: str(form, "lore"), priceFormat: str(form, "priceFormat"), commands: str(form, "commands"), stockLimit: str(form, "stockLimit"), perPlayerLimit: str(form, "perPlayerLimit"),
       sortOrder: str(form, "sortOrder") || "0", enabled: form.get("enabled") === "on",
     }, actorOf(ctx));
     msg = "Item saved";
@@ -883,7 +883,7 @@ export async function deleteCustomDocAction(form: FormData) {
 export async function saveWebRankAction(form: FormData) {
   try {
     const ctx = requireAdmin(await guard(form));
-    await saveWebRank(getPrisma(), { name: str(form, "name"), display: str(form, "display"), priority: Number(str(form, "priority") || "0"), staff: form.get("staff") === "on" }, actorOf(ctx));
+    await saveWebRank(getPrisma(), { name: str(form, "name"), display: str(form, "display"), priority: Number(str(form, "priority") || "0"), staff: form.get("staff") === "on", admin: form.get("admin") === "on" }, actorOf(ctx));
   } catch (e) { return back("/admin/webranks", { e: safeMessage(e) }); }
   back("/admin/webranks", { ok: "Website rank saved" });
 }

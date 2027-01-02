@@ -6,10 +6,11 @@ import { serverSecret } from "./server-secret.ts";
  * The signature covers the kind, the time and the text, so nobody can type or edit a message in a link, and a link
  * stops showing its message after 10 minutes. Without NOVAVAULT_SERVER_SECRET no message is ever signed or shown.
  */
-export const FLASH_MAX = 500;
+export const FLASH_MAX = 900;
 const MAX_AGE_MS = 10 * 60 * 1000;
 
-const clean = (m: string): string => m.replace(/[\u0000-\u001f\u007f​-‏‪-‮⁦-⁩]/g, " ").replace(/\s+/g, " ").trim().slice(0, FLASH_MAX);
+// A new line is kept (ban reasons can have several lines); every other control character becomes a space.
+const clean = (m: string): string => m.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f​-‏‪-‮⁦-⁩]/g, " ").replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, FLASH_MAX);
 
 function sign(kind: string, ts: string, msg: string): string | null {
   const secret = serverSecret();

@@ -308,6 +308,8 @@ model Product {
   rankName       String?     @map("rank_name") @db.VarChar(32)
   // Admin says: this item gives no gameplay advantage (cosmetic / perk). Needed to sell it for pay-to-win tokens while pay-to-win is not allowed.
   cosmeticOnly   Boolean     @default(false) @map("cosmetic_only")
+  // How the price is shown (website and in-game menu), MiniMessage with {cost} and {currency}. Empty = the default "<gold><bold>{cost} {currency}".
+  priceFormat    String?     @map("price_format") @db.VarChar(200)
   // When set, this is an event item: priced in that event's tokens and only on sale while the event runs.
   eventId        String?     @map("event_id") @db.Uuid
   sortOrder      Int         @default(0) @map("sort_order")
@@ -750,6 +752,8 @@ model WebRank {
   priority  Int      @default(0)
   // true = people with this badge count as staff (moving profile pictures).
   staff     Boolean  @default(false)
+  // true = people with this badge get the website admin powers (without being the admin role).
+  admin     Boolean  @default(false)
   builtin   Boolean  @default(false)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 

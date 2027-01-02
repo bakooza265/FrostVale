@@ -124,7 +124,7 @@ describe("update keys", () => {
     expect(cmpVersion("3.100.0", "3.43.0")).toBe(1);
     expect(cmpVersion("3.2.0", "3.2.0")).toBe(0);
     expect(pluginAsWebVersion("6.7.3")).toBe("5.7.3");
-    expect(pluginAsWebVersion("6.51.0-SNAPSHOT")).toBeNull();
+    expect(pluginAsWebVersion("6.53.1-SNAPSHOT")).toBeNull();
   });
   it("a license that allows this version (or every version) stays licensed", async () => {
     const { WEB_VERSION } = await import("../src/lib/version.ts");

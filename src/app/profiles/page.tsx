@@ -1,5 +1,6 @@
 import { Rich } from "../Rich.tsx";
 import { FxName } from "../ProfileFx.tsx";
+import { PageLinks } from "../Pager.tsx";
 import Link from "next/link";
 import { getPrisma } from "../../lib/db.ts";
 import { listProfiles } from "../../services/profiles.ts";
@@ -38,12 +39,7 @@ export default async function Profiles({ searchParams }: { searchParams: Promise
                 </Link>
               </li>))}
           </ul>)}
-      {res && res.pages > 1 && (
-        <p className="flex items-center justify-center gap-4 text-sm">
-          {res.page > 1 ? <Link href={href(res.page - 1)}>← Newer</Link> : <span className="text-zinc-600">← Newer</span>}
-          <span className="text-zinc-400">Page {res.page} of {res.pages}</span>
-          {res.page < res.pages ? <Link href={href(res.page + 1)}>Older →</Link> : <span className="text-zinc-600">Older →</span>}
-        </p>)}
+      {res && <PageLinks page={res.page} pages={res.pages} href={href} />}
     </div>
   );
 }

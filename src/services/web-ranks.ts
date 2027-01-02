@@ -7,9 +7,9 @@ import { setWebAdmin } from "./web-admins.ts";
 type Actor = { actorUserId?: string | null; actorLabel?: string | null };
 const NAME = /^[a-z0-9_-]{1,32}$/;
 /** "admin" is the website's admin role, not a stored rank. It always exists and can not be edited or deleted. */
-export const ADMIN_RANK = { name: "admin", display: "<red>Admin", priority: 100, staff: true, builtin: true } as const;
+export const ADMIN_RANK = { name: "admin", display: "<red>Admin", priority: 100, staff: true, admin: true, builtin: true } as const;
 
-export interface WebRankView { name: string; display: string; priority: number; staff: boolean; builtin: boolean }
+export interface WebRankView { name: string; display: string; priority: number; staff: boolean; admin: boolean; builtin: boolean }
 
 export const checkWebRankName = (raw: string): string => {
   const n = raw.trim().toLowerCase();
@@ -20,18 +20,18 @@ export const checkWebRankName = (raw: string): string => {
 
 export async function listWebRanks(db: Db): Promise<WebRankView[]> {
   const rows = await db.webRank.findMany({ orderBy: [{ priority: "desc" }, { name: "asc" }] });
-  return [{ ...ADMIN_RANK }, ...rows.map((r) => ({ name: r.name, display: r.display, priority: r.priority, staff: r.staff, builtin: r.builtin }))].sort((a, b) => b.priority - a.priority || a.name.localeCompare(b.name));
+  return [{ ...ADMIN_RANK }, ...rows.map((r) => ({ name: r.name, display: r.display, priority: r.priority, staff: r.staff, admin: r.admin, builtin: r.builtin }))].sort((a, b) => b.priority - a.priority || a.name.localeCompare(b.name));
 }
 
-export async function saveWebRank(db: Db, p: { name: string; display: string; priority: number; staff: boolean }, actor: Actor): Promise<WebRankView> {
+export async function saveWebRank(db: Db, p: { name: string; display: string; priority: number; staff: boolean; admin?: boolean }, actor: Actor): Promise<WebRankView> {
   const name = checkWebRankName(p.name);
   const display = p.display.trim();
   checkRich(display, "The badge text", { max: 120, min: 1 });
   if (!Number.isInteger(p.priority) || p.priority < -1000 || p.priority > 1000) throw new AppError("VALIDATION", "Priority must be a whole number from -1000 to 1000");
   return db.$transaction(async (tx) => {
-    const r = await tx.webRank.upsert({ where: { name }, create: { name, display, priority: p.priority, staff: p.staff }, update: { display, priority: p.priority, staff: p.staff } });
-    await writeAudit(tx, { ...actor, action: "webrank.save", targetType: "web_rank", targetId: r.id, details: { name, staff: p.staff } });
-    return { name: r.name, display: r.display, priority: r.priority, staff: r.staff, builtin: r.builtin };
+    const r = await tx.webRank.upsert({ where: { name }, create: { name, display, priority: p.priority, staff: p.staff, admin: !!p.admin }, update: { display, priority: p.priority, staff: p.staff, admin: !!p.admin } });
+    await writeAudit(tx, { ...actor, action: "webrank.save", targetType: "web_rank", targetId: r.id, details: { name, staff: p.staff, admin: !!p.admin } });
+    return { name: r.name, display: r.display, priority: r.priority, staff: r.staff, admin: r.admin, builtin: r.builtin };
   });
 }
 
@@ -73,7 +73,7 @@ export async function giveWebRank(db: Db, p: { mcAccountId: string; rank: string
 /** The badges of one website account, best first. A website admin always has the "admin" badge. */
 export async function webRanksOf(db: Db, user: { id: string; role: string }): Promise<WebRankView[]> {
   const rows = await db.userWebRank.findMany({ where: { userId: user.id }, include: { webRank: true } });
-  const list: WebRankView[] = rows.map((x) => ({ name: x.webRank.name, display: x.webRank.display, priority: x.webRank.priority, staff: x.webRank.staff, builtin: x.webRank.builtin }));
+  const list: WebRankView[] = rows.map((x) => ({ name: x.webRank.name, display: x.webRank.display, priority: x.webRank.priority, staff: x.webRank.staff, admin: x.webRank.admin, builtin: x.webRank.builtin }));
   if (user.role === "ADMIN") list.push({ ...ADMIN_RANK });
   return list.sort((a, b) => b.priority - a.priority || a.name.localeCompare(b.name));
 }
@@ -84,7 +84,7 @@ export async function webRankNamesFor(db: Db, users: { id: string; role: string 
   if (users.length === 0) return out;
   const rows = await db.userWebRank.findMany({ where: { userId: { in: users.map((u) => u.id) } }, include: { webRank: true } });
   for (const u of users) {
-    const mine: WebRankView[] = rows.filter((x) => x.userId === u.id).map((x) => ({ name: x.webRank.name, display: x.webRank.display, priority: x.webRank.priority, staff: x.webRank.staff, builtin: x.webRank.builtin }));
+    const mine: WebRankView[] = rows.filter((x) => x.userId === u.id).map((x) => ({ name: x.webRank.name, display: x.webRank.display, priority: x.webRank.priority, staff: x.webRank.staff, admin: x.webRank.admin, builtin: x.webRank.builtin }));
     if (u.role === "ADMIN") mine.push({ ...ADMIN_RANK });
     out.set(u.id, mine.sort((a, b) => b.priority - a.priority || a.name.localeCompare(b.name)));
   }

@@ -5,6 +5,7 @@ import { listBans } from "../../../services/bans.ts";
 import { banAction, unbanAction } from "../../actions.ts";
 import { AdminNav } from "../AdminNav.tsx";
 import { Notice } from "../../Notice.tsx";
+import { Rich } from "../../Rich.tsx";
 
 export const dynamic = "force-dynamic";
 const at = (d: Date | null) => (d ? d.toISOString().slice(0, 16).replace("T", " ") + " UTC" : "never");
@@ -26,7 +27,7 @@ export default async function AdminBans({ searchParams }: { searchParams: Promis
       <form action={banAction} className="card grid gap-3 sm:grid-cols-4">{hidden}
         <div><label className="label">Minecraft name</label><input name="username" className="input" required maxLength={16} /></div>
         <div><label className="label">Minutes (empty = forever)</label><input name="minutes" type="number" min={1} className="input" placeholder="1440 = 1 day" /></div>
-        <div className="sm:col-span-2"><label className="label">Reason (shown to them)</label><input name="reason" className="input" maxLength={200} /></div>
+        <div className="sm:col-span-2"><label className="label">Reason (shown to them). Colours like &lt;red&gt;, &lt;bold&gt; or &amp;c work; press Enter for a new line</label><textarea name="reason" rows={3} className="input font-mono" maxLength={700} /></div>
         <div className="sm:col-span-4"><button className="btn">Ban</button></div>
       </form>
       <div className="space-y-2">
@@ -34,7 +35,7 @@ export default async function AdminBans({ searchParams }: { searchParams: Promis
         {bans.map((b) => (
           <div key={b.id} className={`card flex flex-wrap items-center gap-3 text-sm ${b.active ? "" : "opacity-50"}`}>
             <b>{b.username}</b><span className="text-zinc-400">{b.active ? (b.expiresAt ? `until ${at(b.expiresAt)}` : "permanent") : b.revokedAt ? "lifted" : "expired"}</span>
-            <span className="flex-1 text-zinc-300">{b.reason}</span>
+            <span className="flex-1 text-zinc-300"><Rich text={b.reason ?? ""} /></span>
             {b.active && <form action={unbanAction}>{hidden}<input type="hidden" name="username" value={b.username} /><button className="btn-ghost">Unban</button></form>}
           </div>))}
       </div>

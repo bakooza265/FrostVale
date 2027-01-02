@@ -15,6 +15,8 @@ const MAX_CATEGORIES = 30, MAX_ITEMS = 300;
 export interface PackItem {
   name: string; description: string; price: number; type: string; iconMaterial: string; lore: string[]; commands: string[];
   stockLimit: number | null; perPlayerLimit: number | null; sortOrder: number; enabled: boolean; rankName: string | null; eventSlug: string | null;
+  /** How the price is shown ({cost}, {currency}, MiniMessage). Missing = the default look. */
+  priceFormat?: string | null;
 }
 export interface PackCategory { name: string; description: string; iconMaterial: string; sortOrder: number; enabled: boolean; items: PackItem[] }
 export interface ShopPack { format: typeof SHOP_PACK_FORMAT; version: number; categories: PackCategory[] }
@@ -28,6 +30,7 @@ export async function buildShopPack(db: Db): Promise<ShopPack> {
       items: c.products.map((p) => ({
         name: p.name, description: p.description, price: p.price, type: p.type, iconMaterial: p.iconMaterial, lore: p.lore, commands: p.commands,
         stockLimit: p.stockLimit, perPlayerLimit: p.perPlayerLimit, sortOrder: p.sortOrder, enabled: p.enabled, rankName: p.rankName, eventSlug: p.event?.slug ?? null,
+        ...(p.priceFormat ? { priceFormat: p.priceFormat } : {}),
       })),
     })),
   };
@@ -102,6 +105,7 @@ export function parseShopPack(text: string): ShopPack {
           stockLimit: optWhole(i.stockLimit, `${w2} stock`, 0, 1_000_000_000), perPlayerLimit: optWhole(i.perPlayerLimit, `${w2} per-player limit`, 1, 1_000_000),
           sortOrder: whole(i.sortOrder, `${w2} sort order`, -10000, 10000, 0), enabled: i.enabled !== false,
           rankName: i.rankName ? str(i.rankName, `${w2} rank`, 32) : null, eventSlug: i.eventSlug ? str(i.eventSlug, `${w2} event`, 64) : null,
+          ...(i.priceFormat ? { priceFormat: str(i.priceFormat, `${w2} price text`, 200) } : {}),
         };
       }),
     };
@@ -141,7 +145,7 @@ export async function importShopPack(db: Db, text: string, actor: Actor, dryRun 
         await saveProduct(db, {
           categoryId, name: it.name, description: it.description, price: it.price, type: it.type, iconMaterial: it.iconMaterial, lore: it.lore.join("\n"),
           commands: it.commands.join("\n"), stockLimit: it.stockLimit, perPlayerLimit: it.perPlayerLimit, sortOrder: it.sortOrder,
-          enabled: risky || allOff ? false : it.enabled, rankName: it.rankName ?? undefined, eventSlug: it.eventSlug ?? undefined,
+          enabled: risky || allOff ? false : it.enabled, rankName: it.rankName ?? undefined, eventSlug: it.eventSlug ?? undefined, priceFormat: it.priceFormat ?? undefined,
         }, actor);
         report.itemsNew++;
       } catch (e) { report.itemsSkipped.push(`${c.name} > ${it.name}: ${e instanceof AppError ? e.message : "could not be saved"}`); }

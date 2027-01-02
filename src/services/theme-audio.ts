@@ -136,20 +136,29 @@ export async function setMinRank(db: Db, name: string, actor: { actorUserId?: st
   if (n !== "none" && !/^[a-z0-9_-]{1,32}$/.test(n)) throw new AppError("VALIDATION", "A rank name is letters, numbers, - and _ (or \"none\" for admins only)");
   await db.$transaction(async (tx) => { await setSetting(tx, KEY_MINRANK, n); await writeAudit(tx, { ...actor, action: "theme_audio.min_rank", targetType: "theme_audio", details: { rank: n } }); });
 }
-/** Priority of the minimum rank, or null when it is "none" or the rank does not exist (then only admins get sound themes). */
-export async function minRankPriority(db: Db): Promise<number | null> {
+/** The minimum rank as a weight. The name is looked up among the WEBSITE ranks first (their priority is the weight), then among the Minecraft ranks.
+ *  null = "none", or no rank with that name (then only admins get sound themes). */
+export async function resolveMinRank(db: Db): Promise<{ kind: "web" | "mc"; priority: number } | null> {
   const name = await getMinRank(db);
   if (name === "none") return null;
+  if (name === "admin") return { kind: "web", priority: 100 };
+  const w = await db.webRank.findUnique({ where: { name }, select: { priority: true } });
+  if (w) return { kind: "web", priority: w.priority };
   const r = await db.rank.findUnique({ where: { name }, select: { priority: true } });
-  return r ? r.priority : null;
+  return r ? { kind: "mc", priority: r.priority } : null;
 }
-/** May this signed-in person use the sound themes? */
+export async function minRankPriority(db: Db): Promise<number | null> { return (await resolveMinRank(db))?.priority ?? null; }
+/** May this signed-in person use the sound themes? Website ranks count by their weight (priority); a Minecraft rank name still works if no website rank has that name. */
 export async function userHasSoundAccess(db: Db, userId: string | null): Promise<boolean> {
   if (!userId) return false;
-  const min = await minRankPriority(db);
+  const min = await resolveMinRank(db);
   if (min === null) return false;
+  if (min.kind === "web") {
+    const held = await db.userWebRank.findMany({ where: { userId }, select: { webRank: { select: { priority: true } } } });
+    return meetsMinRank(held.map((h) => h.webRank.priority), min.priority);
+  }
   const held = await db.accountRank.findMany({ where: { account: { userId } }, select: { rank: { select: { priority: true } } } });
-  return meetsMinRank(held.map((h) => h.rank.priority), min);
+  return meetsMinRank(held.map((h) => h.rank.priority), min.priority);
 }
 
 type Actor = { actorUserId?: string | null; actorLabel?: string | null };

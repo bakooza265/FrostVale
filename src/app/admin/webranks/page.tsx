@@ -35,7 +35,7 @@ export default async function AdminWebRanks({ searchParams }: { searchParams: Pr
             <li key={r.name} className="flex flex-wrap items-center gap-3">
               <span className="w-28 font-mono text-zinc-400">{r.name}</span>
               <span className="min-w-24"><Rich text={r.display} /></span>
-              <span className="text-xs text-zinc-500">priority {r.priority}{r.staff ? ", counts as staff" : ""}{r.name === ADMIN_RANK.name ? ", website admin role" : r.builtin ? ", built in" : ""}</span>
+              <span className="text-xs text-zinc-500">priority {r.priority}{r.staff ? ", counts as staff" : ""}{r.admin && r.name !== ADMIN_RANK.name ? ", counts as ADMIN" : ""}{r.name === ADMIN_RANK.name ? ", website admin role" : r.builtin ? ", built in" : ""}</span>
               {!r.builtin && <form action={deleteWebRankAction}>{hidden}<input type="hidden" name="name" value={r.name} /><button className="btn-ghost text-red-400">Delete</button></form>}
             </li>))}
         </ul>
@@ -48,6 +48,7 @@ export default async function AdminWebRanks({ searchParams }: { searchParams: Pr
           <div><label className="label" htmlFor="wr-prio">Priority (higher shows first)</label><input id="wr-prio" name="priority" type="number" min="-1000" max="1000" defaultValue={10} className="input" /></div>
           <div className="sm:col-span-2"><label className="label" htmlFor="wr-disp">Badge text. Colours: &lt;green&gt;Helper, &lt;gradient:#ff0000:#0000ff&gt;Builder&lt;/gradient&gt;, &amp;6Gold</label><input id="wr-disp" name="display" className="input font-mono" required maxLength={120} placeholder="<green>Helper" /></div>
           <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="staff" /> Counts as staff (moving profile pictures)</label>
+          <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="admin" /> <span><strong>Counts as admin</strong>: everyone with this badge gets the full website admin pages and powers (they keep it only while they hold the badge). Only give this to people you trust completely.</span></label>
           <div className="sm:col-span-2"><button className="btn">Save website rank</button></div>
         </form>
       </section>

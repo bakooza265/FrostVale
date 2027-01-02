@@ -86,6 +86,7 @@ export interface ProductInput {
   price: number | string;
   type?: string;
   iconMaterial?: string;
+  priceFormat?: string;   // MiniMessage, {cost} and {currency}; empty = default
   lore?: string;          // one line per row, MiniMessage allowed
   commands?: string;      // one console command per row; {player} and {uuid} are replaced on delivery
   stockLimit?: number | string | null;
@@ -105,6 +106,8 @@ export async function saveProduct(db: Db, input: ProductInput, actor: Actor) {
   const iconMaterial = (input.iconMaterial ?? "PAPER").trim().toUpperCase() || "PAPER";
   if (!MATERIAL.test(iconMaterial)) throw new AppError("VALIDATION", "Icon must be a Minecraft material name like DIAMOND");
   const lore = parseLines(input.lore ?? "", 12, 120, "lore");
+  const priceFormat = (input.priceFormat ?? "").trim() || null;
+  if (priceFormat) { checkRich(priceFormat.replace(/\{cost\}|\{currency\}/gi, "0"), "Price text", { max: 60 }); if (!/\{cost\}/i.test(priceFormat)) throw new AppError("VALIDATION", "Price text must contain {cost} (it becomes the number), for example <gold><bold>{cost} tokens"); }
   const commands = parseCommandLines(input.commands ?? "", "command");
   const stockLimit = optionalWhole(input.stockLimit, "Stock", 0, 1_000_000_000);
   const perPlayerLimit = optionalWhole(input.perPlayerLimit, "Per-player limit", 1, 1_000_000);
@@ -135,7 +138,7 @@ export async function saveProduct(db: Db, input: ProductInput, actor: Actor) {
   return db.$transaction(async (tx) => {
     if (!(await tx.category.findUnique({ where: { id: input.categoryId } }))) throw new AppError("NOT_FOUND", "Category not found");
     let id = input.id;
-    const data = { categoryId: input.categoryId, name, description, imageUrl, price, type: type as ProductTypeName, iconMaterial, lore, commands, stockLimit, perPlayerLimit, sortOrder, enabled, rankName, eventId, cosmeticOnly: Boolean(input.cosmeticOnly) };
+    const data = { categoryId: input.categoryId, name, description, imageUrl, price, type: type as ProductTypeName, iconMaterial, lore, priceFormat, commands, stockLimit, perPlayerLimit, sortOrder, enabled, rankName, eventId, cosmeticOnly: Boolean(input.cosmeticOnly) };
     if (id) {
       const existing = await tx.product.findUnique({ where: { id } });
       if (!existing || existing.deletedAt) throw new AppError("NOT_FOUND", "Item not found");

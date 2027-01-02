@@ -3,7 +3,7 @@
 Players can link their website account with another account. They press **Link ...** in **Settings**, approve on the other site's own page, and come back. The website keeps only the other account's **id** and a **display name**. No e-mail, no password, and the one-time token is cancelled right away.
 
 - One outside account can only be linked to **one** website account. Linking again with another account of the same kind replaces the old link. Players can **Unlink** any time.
-- Each provider has its own switch in **Admin > Account linking**. **Google and Custom are off by default**; Discord keeps working if you already set it up with 6.51.0.
+- Each provider has its own switch in **Admin > Account linking**. **Google and Custom are off by default**; Discord keeps working if you already set it up with 6.53.1.
 - Everything is optional. With nothing set up, players see nothing new.
 
 Before you start: set `SITE_URL` on your host to your real website address (for example `https://shop.yourserver.net`). The providers send players back to that address, and the redirect address you paste into their pages must match **exactly**.

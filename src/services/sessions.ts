@@ -49,6 +49,13 @@ export async function createSession(
 }
 
 /** Returns the signed-in user for a session cookie, or null. Slides the idle expiry. */
+/** Someone holding a website rank marked "counts as admin" acts as an admin for this request (nothing is saved on the user, so taking the badge away ends it at once). */
+async function withWebAdmin<U extends { id: string; role: string; status: string }>(db: Db, user: U): Promise<U> {
+  if (user.role === "ADMIN" || user.status !== "ACTIVE") return user;
+  const n = await db.userWebRank.count({ where: { userId: user.id, webRank: { admin: true } } });
+  return n > 0 ? { ...user, role: "ADMIN" as U["role"] } : user;
+}
+
 export async function validateSession(db: Db, sessionToken: string | undefined | null, now: Date = new Date()): Promise<AuthContext | null> {
   if (!sessionToken || sessionToken.length < 20 || sessionToken.length > 128) return null;
   const session = await db.session.findUnique({ where: { tokenHash: sha256(sessionToken) }, include: { user: true } });
@@ -63,9 +70,9 @@ export async function validateSession(db: Db, sessionToken: string | undefined |
     const absoluteEnd = s.createdAt.getTime() + SESSION_ABSOLUTE_MS;
     const expiresAt = new Date(Math.min(now.getTime() + SESSION_IDLE_MS, absoluteEnd));
     const updated = await db.session.update({ where: { id: s.id }, data: { lastSeenAt: now, expiresAt } });
-    return { user, session: updated };
+    return { user: await withWebAdmin(db, user), session: updated };
   }
-  return { user, session: s };
+  return { user: await withWebAdmin(db, user), session: s };
 }
 
 export async function revokeSession(db: Db, sessionId: string, now: Date = new Date()): Promise<void> {

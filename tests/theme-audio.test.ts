@@ -97,3 +97,42 @@ describe("sound settings", () => {
     void vip;
   });
 });
+
+describe("website rank that counts as admin", () => {
+  it("gives admin powers while the badge is held, and only then", async () => {
+    const { saveWebRank, giveWebRank } = await import("../src/services/web-ranks.ts");
+    const { login } = await import("../src/services/auth.ts");
+    const { validateSession } = await import("../src/services/sessions.ts");
+    const { PASSWORD, ip } = await import("./helpers/users.ts");
+    const u = await makeLinkedUser(t.prisma);
+    const acc = await t.prisma.minecraftAccount.findFirstOrThrow({ where: { userId: u.user.id } });
+    const sess = async () => (await validateSession(t.prisma, (await login(t.prisma, { username: u.username, password: PASSWORD }, { ip: ip() })).session.sessionToken))!;
+    expect((await sess()).user.role).toBe("PLAYER");
+    await saveWebRank(t.prisma, { name: "helper", display: "<green>Helper", priority: 5, staff: true }, actor);
+    await saveWebRank(t.prisma, { name: "boss", display: "<red>Boss", priority: 50, staff: false, admin: true }, actor);
+    await giveWebRank(t.prisma, { mcAccountId: acc.id, rank: "helper", give: true }, actor);
+    expect((await sess()).user.role).toBe("PLAYER");            // a normal badge gives nothing
+    await giveWebRank(t.prisma, { mcAccountId: acc.id, rank: "boss", give: true }, actor);
+    expect((await sess()).user.role).toBe("ADMIN");
+    expect((await t.prisma.user.findUniqueOrThrow({ where: { id: u.user.id } })).role).toBe("PLAYER"); // nothing saved
+    await giveWebRank(t.prisma, { mcAccountId: acc.id, rank: "boss", give: false }, actor);
+    expect((await sess()).user.role).toBe("PLAYER");
+  });
+});
+
+describe("sound themes use the website rank weight", () => {
+  it("a website rank named in the setting is compared by its priority", async () => {
+    const { saveWebRank, giveWebRank } = await import("../src/services/web-ranks.ts");
+    const u = await makeLinkedUser(t.prisma);
+    const acc = await t.prisma.minecraftAccount.findFirstOrThrow({ where: { userId: u.user.id } });
+    await saveWebRank(t.prisma, { name: "donor", display: "Donor", priority: 30, staff: false }, actor);
+    await saveWebRank(t.prisma, { name: "donor-plus", display: "Donor+", priority: 40, staff: false }, actor);
+    await setMinRank(t.prisma, "donor", actor);
+    expect(await minRankPriority(t.prisma)).toBe(30);
+    expect(await userHasSoundAccess(t.prisma, u.user.id)).toBe(false);
+    await giveWebRank(t.prisma, { mcAccountId: acc.id, rank: "donor-plus", give: true }, actor);
+    expect(await userHasSoundAccess(t.prisma, u.user.id)).toBe(true);     // higher weight counts
+    await setMinRank(t.prisma, "none", actor);
+    expect(await userHasSoundAccess(t.prisma, u.user.id)).toBe(false);
+  });
+});

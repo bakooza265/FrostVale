@@ -2,15 +2,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Rich } from "../Rich.tsx";
+import { PageButtons } from "../PageButtons.tsx";
+import { formatPrice } from "../../lib/price-format.ts";
 import { parseMiniMessage } from "../../lib/minimessage.ts";
 
 export interface ShopProduct {
-  id: string; name: string; description: string; lore: string[]; price: number; currency: string; imageUrl: string | null;
+  id: string; name: string; description: string; lore: string[]; price: number; currency: string; priceFormat: string | null; imageUrl: string | null;
   rankName: string | null; eventName: string | null; eventEnds: string | null; stockRemaining: number | null;
   /** What the player has in this item's currency (null = not signed in / not linked). */
   have: number | null; idem: string;
 }
 export interface ShopCategory { id: string; name: string; products: ShopProduct[] }
+const PAGE_SIZE = 12;
 type Sort = "default" | "price-asc" | "price-desc" | "name";
 
 const plain = (t: string) => parseMiniMessage(t).map((s) => s.text).join("");
@@ -59,6 +62,9 @@ export function ShopBrowser({ categories, canBuy, csrf, buy }: { categories: Sho
   const [motion, setMotion] = useState(true);
   const [favs, setFavs] = useState<Set<string>>(new Set());
   const [quick, setQuick] = useState<ShopProduct | null>(null);
+  // Categories can be folded away (remembered in this browser) and long ones are cut into pages.
+  const [closed, setClosed] = useState<Set<string>>(new Set());
+  const [pageOf, setPageOf] = useState<Record<string, number>>({});
   const [toast, setToast] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const search = useRef<HTMLInputElement>(null);
@@ -70,6 +76,7 @@ export function ShopBrowser({ categories, canBuy, csrf, buy }: { categories: Sho
     if (store.get("ts.shop.view") === "list") setView("list");
     if (store.get("ts.shop.motion") === "off") setMotion(false);
     try { const f = JSON.parse(store.get("ts.shop.favs") ?? "[]"); if (Array.isArray(f)) setFavs(new Set(f.filter((x) => typeof x === "string"))); } catch { /* ignore */ }
+    try { const c = JSON.parse(store.get("ts.shop.closed") ?? "[]"); if (Array.isArray(c)) setClosed(new Set(c.filter((x) => typeof x === "string"))); } catch { /* ignore */ }
     const t = setTimeout(() => setReady(true), 60);   // lets the "how close am I" bars grow from empty
     return () => clearTimeout(t);
   }, []);
@@ -116,6 +123,8 @@ export function ShopBrowser({ categories, canBuy, csrf, buy }: { categories: Sho
       })
       .filter((c) => c.products.length > 0);
   }, [categories, query, sort, affordable, onlyFav, cat, favs]);
+  useEffect(() => { setPageOf({}); }, [query, sort, affordable, onlyFav, cat]);
+  const toggleCat = (id: string) => { const n = new Set(closed); if (n.has(id)) n.delete(id); else n.add(id); setClosed(n); store.set("ts.shop.closed", JSON.stringify([...n])); };
   const count = shown.reduce((n, c) => n + c.products.length, 0);
   const filtering = query !== "" || affordable || onlyFav || cat !== "all" || sort !== "default";
   const reset = () => { setQuery(""); setAffordable(false); setOnlyFav(false); setCat("all"); setSort("default"); };
@@ -169,9 +178,15 @@ export function ShopBrowser({ categories, canBuy, csrf, buy }: { categories: Sho
 
       {shown.map((c) => (
         <section key={c.id} className="space-y-3">
-          <h2 className="font-semibold text-zinc-300"><Rich text={c.name} /></h2>
+          {(() => { const open = query.trim() !== "" || !closed.has(c.id); return (
+            <h2 className="font-semibold text-zinc-300"><button type="button" aria-expanded={open} onClick={() => toggleCat(c.id)} className="flex w-full items-center gap-2 text-left hover:text-zinc-100">
+              <span aria-hidden className={`inline-block text-xs transition-transform ${open ? "rotate-90" : ""}`}>▶</span><Rich text={c.name} /><span className="text-xs font-normal text-zinc-500">({c.products.length})</span></button></h2>); })()}
+          {(query.trim() !== "" || !closed.has(c.id)) && (() => {
+          const pages = Math.max(1, Math.ceil(c.products.length / PAGE_SIZE));
+          const pg = Math.min(pageOf[c.id] ?? 1, pages);
+          return (<>
           <div className={view === "grid" ? "grid gap-3 sm:grid-cols-2" : "grid gap-2"}>
-            {c.products.map((p) => {
+            {c.products.slice((pg - 1) * PAGE_SIZE, pg * PAGE_SIZE).map((p) => {
               const i = index++;
               const fav = favs.has(p.id);
               return (
@@ -189,7 +204,7 @@ export function ShopBrowser({ categories, canBuy, csrf, buy }: { categories: Sho
                     </div>
                   </div>
                   <div className={`flex items-center gap-2 ${view === "list" ? "shrink-0 flex-col items-end" : "justify-between"}`}>
-                    <span className="price font-bold text-amber-400">{p.price} {p.currency}</span>
+                    <span className="price">{p.priceFormat ? <Rich text={formatPrice(p.priceFormat, p.price, p.currency)} /> : <span className="font-bold text-amber-400">{p.price} {p.currency}</span>}</span>
                     <div className="flex items-center gap-2">
                       <button type="button" className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => setQuick(p)}>Quick view</button>
                       {buyForm(p)}
@@ -199,6 +214,8 @@ export function ShopBrowser({ categories, canBuy, csrf, buy }: { categories: Sho
               );
             })}
           </div>
+          <PageButtons page={pg} pages={pages} onPage={(n) => setPageOf({ ...pageOf, [c.id]: n })} />
+          </>); })()}
         </section>
       ))}
 
@@ -213,7 +230,7 @@ export function ShopBrowser({ categories, canBuy, csrf, buy }: { categories: Sho
             <Details p={quick} />
             <Progress have={quick.have} price={quick.price} currency={quick.currency} show />
             <div className="flex items-center justify-between pt-1">
-              <span className="text-lg font-bold text-amber-400">{quick.price} {quick.currency}</span>
+              <span className="text-lg">{quick.priceFormat ? <Rich text={formatPrice(quick.priceFormat, quick.price, quick.currency)} /> : <span className="font-bold text-amber-400">{quick.price} {quick.currency}</span>}</span>
               {buyForm(quick)}
             </div>
           </div>

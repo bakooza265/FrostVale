@@ -36,7 +36,7 @@ function fake(profile: Record<string, unknown>, secret: string) {
 const cfgOf = async (p: "discord" | "google" | "custom"): Promise<ProviderConfig> => getProviderConfig(t.prisma, p, NOENV);
 
 describe("account linking: setup", () => {
-  it("Google and Custom start OFF; Discord is on once configured (as in 6.51.0); the Admin switch works", async () => {
+  it("Google and Custom start OFF; Discord is on once configured (as in 6.53.1); the Admin switch works", async () => {
     expect((await enabledProviders(t.prisma, NOENV)).length).toBe(0);
     await saveProviderConfig(t.prisma, "discord", { enabled: true, clientId: D_ID, clientSecret: D_SECRET });
     await saveProviderConfig(t.prisma, "google", { enabled: false, clientId: G_ID, clientSecret: G_SECRET });

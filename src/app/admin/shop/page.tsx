@@ -32,6 +32,7 @@ function ProductForm({ csrf, categoryId, p }: { csrf: string; categoryId: string
       <div className="sm:col-span-2"><label className="label">Rank given when bought (optional, the rank id like vip; set Type to RANK)</label><input name="rankName" defaultValue={p?.rankName ?? ""} className="input" placeholder="vip" maxLength={32} /></div>
       <div className="sm:col-span-2"><label className="label">Event id (optional, like halloween). The price is then in that event's tokens and the item is only on sale while the event runs.</label><input name="eventSlug" defaultValue={p?.event?.slug ?? ""} className="input" placeholder="halloween" maxLength={32} /></div>
       <label className="sm:col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" name="cosmeticOnly" defaultChecked={p?.cosmeticOnly ?? false} /> Cosmetic / perk only (gives no gameplay advantage). Needed for items sold with pay-to-win tokens (event id <code>p2w</code>) unless the owner allowed pay-to-win.</label>
+      <div className="sm:col-span-2"><label className="label">Price text (website and in-game). Use {"{cost}"} for the number and {"{currency}"} for the token name. Empty = &lt;gold&gt;&lt;bold&gt;{"{cost} {currency}"}</label><input name="priceFormat" maxLength={200} defaultValue={p?.priceFormat ?? ""} className="input font-mono" placeholder="<gold><bold>{cost} tokens" /></div>
       <div className="sm:col-span-2"><label className="label">In-game description lines (one per line, colors allowed)</label><textarea name="lore" rows={3} defaultValue={(p?.lore ?? []).join("\n")} className="input font-mono" /></div>
       <div className="sm:col-span-2"><label className="label">What the server runs when it is bought (one command per line, no slash). Use {"{player}"} for the buyer.</label>
         <textarea name="commands" rows={3} defaultValue={(p?.commands ?? []).join("\n")} className="input font-mono" placeholder="give {player} diamond 5" /></div>
@@ -104,7 +105,9 @@ export default async function AdminShop({ searchParams }: { searchParams: Promis
       </section>
       {cats.length === 0 && <p className="text-sm text-zinc-400">No categories yet. Add one above, then add items to it.</p>}
       {cats.map((c) => (
-        <section key={c.id} className="card space-y-4">
+        <details key={c.id} open className="card">
+          <summary className="cursor-pointer select-none font-semibold text-zinc-300">Category: <Rich text={c.name} /> <span className="text-xs font-normal text-zinc-500">({c.products.length} item{c.products.length === 1 ? "" : "s"})</span></summary>
+          <div className="space-y-4 pt-3">
           <div className="flex items-start justify-between gap-3">
             <div><h2 className="font-semibold"><Rich text={c.name} /> {!c.enabled && <span className="text-xs text-zinc-500">(hidden)</span>}</h2>
               <p className="text-xs text-zinc-500">{c.products.length} item(s)</p></div>
@@ -131,7 +134,8 @@ export default async function AdminShop({ searchParams }: { searchParams: Promis
             <details className="rounded-lg border border-dashed border-zinc-700 p-3"><summary className="cursor-pointer text-sm text-amber-400">+ Add an item to this category</summary>
               <div className="mt-3"><ProductForm csrf={csrf} categoryId={c.id} /></div></details>
           </div>
-        </section>))}
+          </div>
+        </details>))}
     </div>
   );
 }

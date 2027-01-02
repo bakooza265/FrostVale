@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { flashUrl, verifyFlash } from "../src/lib/flash.ts";
+import { FLASH_MAX, flashUrl, verifyFlash } from "../src/lib/flash.ts";
 
 const old = process.env.NOVAVAULT_SERVER_SECRET;
 beforeAll(() => { process.env.NOVAVAULT_SERVER_SECRET = "unit-test-secret-0123456789"; });
@@ -33,8 +33,8 @@ describe("signed address-bar messages", () => {
   it("cleans control characters and long text before signing", () => {
     const p = parse(flashUrl("/", "ok", "a\u0000b\n\nc" + "x".repeat(700)));
     const m = verifyFlash("ok", p.ok, p.ts, p.sig)!;
-    expect(m.length).toBeLessThanOrEqual(500);
-    expect(m).not.toMatch(/[\u0000-\u001f]/);
+    expect(m.length).toBeLessThanOrEqual(FLASH_MAX);
+    expect(m).not.toMatch(/[\u0000-\u0009\u000b-\u001f]/);   // a new line is allowed now (ban reasons)
   });
   it("without a secret no signature is made, so nothing can verify", () => {
     const keep = process.env.NOVAVAULT_SERVER_SECRET; delete process.env.NOVAVAULT_SERVER_SECRET;

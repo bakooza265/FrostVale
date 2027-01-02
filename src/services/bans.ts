@@ -1,10 +1,13 @@
 import type { Db, DbOrTx } from "../lib/db.ts";
 import { writeAudit } from "../lib/audit.ts";
 import { AppError } from "../lib/errors.ts";
+import { checkRich } from "../lib/rich-limit.ts";
 import { isValidMcUsername } from "./accounts.ts";
 
 type Actor = { actorUserId?: string | null; actorLabel?: string | null };
-const clean = (v: string) => v.replace(/[\u0000-\u0008\u000b-\u001f\u007f<>]/g, "").trim();
+const clean = (v: string) => v.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").trim();
+/** A ban reason may use MiniMessage (<red>, <bold>, <gradient:...>) and several lines (a real new line, or <newline>). */
+const cleanReason = (v: string) => v.replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").trim();
 export const MAX_BAN_MINUTES = 60 * 24 * 365 * 10;
 
 /** The ban that applies to this name right now, or null. Bans are by name so they survive deleting the account. */
@@ -17,7 +20,7 @@ export async function activeBan(db: DbOrTx, usernameLower: string, now: Date = n
 
 export function banMessage(b: { reason: string | null; expiresAt: Date | null }): string {
   const until = b.expiresAt ? `until ${b.expiresAt.toISOString().slice(0, 16).replace("T", " ")} UTC` : "permanently";
-  return `This account is banned ${until}.${b.reason ? ` Reason: ${b.reason}` : ""}`;
+  return `This account is banned ${until}.${b.reason ? `${b.reason.includes("\n") || /<(newline|br)>/i.test(b.reason) ? "\nReason:\n" : " Reason: "}${b.reason}` : ""}`;
 }
 
 /** Bans a name. minutes = null means forever. Signs the person out everywhere right away. */
@@ -26,7 +29,8 @@ export async function banPlayer(db: Db, p: { username: string; reason?: string; 
   if (!isValidMcUsername(name)) throw new AppError("VALIDATION", "That is not a valid Minecraft name");
   const minutes = p.minutes ?? null;
   if (minutes !== null && (!Number.isInteger(minutes) || minutes < 1 || minutes > MAX_BAN_MINUTES)) throw new AppError("VALIDATION", "Duration: a whole number of minutes, or empty for a permanent ban");
-  const reason = clean(p.reason ?? "").slice(0, 200) || null;
+  const reason = cleanReason(p.reason ?? "") || null;
+  if (reason) checkRich(reason.replace(/<(newline|br)>/gi, ""), "The reason", { max: 300 });
   const lower = name.toLowerCase();
   return db.$transaction(async (tx) => {
     const user = await tx.user.findUnique({ where: { minecraftUsernameLower: lower } });

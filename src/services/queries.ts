@@ -63,6 +63,8 @@ export async function history(db: DbOrTx, mcAccountId: string, limit: number): P
 export interface CatalogProduct {
   id: string; name: string; description: string; price: number; type: string;
   iconMaterial: string; lore: string[]; imageUrl: string | null; rankName: string | null;
+  /** How to show the price (MiniMessage, {cost} and {currency}); null = the default. */
+  priceFormat: string | null;
   /** What it costs in: "tokens", or the event's token name (e.g. "Pumpkin Tokens"). */
   currency: string;
   /** Set for event items: they are only listed while the event runs. */
@@ -97,7 +99,7 @@ export async function catalog(db: DbOrTx, now: Date = new Date()): Promise<Catal
         .filter((p) => (p.commands.length > 0 || p.rankName !== null) && (p.stockLimit === null || p.stockSold < p.stockLimit) && (p.event === null || isEventActive(p.event, now)))
         .map((p) => ({
           id: p.id, name: p.name, description: p.description, price: p.price, type: p.type,
-          iconMaterial: p.iconMaterial, lore: p.lore, imageUrl: p.imageUrl, rankName: p.rankName,
+          iconMaterial: p.iconMaterial, lore: p.lore, imageUrl: p.imageUrl, rankName: p.rankName, priceFormat: p.priceFormat,
           currency: p.event ? p.event.tokenName : "tokens",
           event: p.event ? { slug: p.event.slug, name: p.event.name, endsAt: p.event.endsAt } : null,
           stockRemaining: p.stockLimit === null ? null : p.stockLimit - p.stockSold,

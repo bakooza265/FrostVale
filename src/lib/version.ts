@@ -1,7 +1,7 @@
 // The version of this website. It must match "version" in package.json (a test checks that) and is what the update-key check compares.
-export const WEB_VERSION = "5.51.0";
+export const WEB_VERSION = "5.53.1";
 
-/** -1, 0 or 1 for versions like 5.51.0 (missing parts count as 0; anything that is not a number counts as 0). */
+/** -1, 0 or 1 for versions like 5.53.1 (missing parts count as 0; anything that is not a number counts as 0). */
 export function cmpVersion(a: string, b: string): number {
   const x = String(a).split(".").map((n) => Number(n) || 0), y = String(b).split(".").map((n) => Number(n) || 0);
   for (let i = 0; i < 3; i++) { const p = x[i] ?? 0, q = y[i] ?? 0; if (p !== q) return p < q ? -1 : 1; }
